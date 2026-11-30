@@ -30,6 +30,7 @@ const reports = Object.fromEntries(
 reports["validation-errors"] = new ErrorReport({
   title: "Validation errors",
   description: "BARTOC records not passing mandatory integrity and quality constraints",
+  types: ["validation-errors"],
   errors: [],
   skipped: [],
 })
