@@ -8,7 +8,7 @@
   <h1>{{ title }}</h1>
   <p v-if="isRegistry">
     <template v-if="isFullRepository">
-      A {{ item.API?.length ? "service" : "repository" }} that stores terminologies.
+      A {{ item.services?.length ? "service" : "repository" }} that stores terminologies.
     </template>
     <template v-else>
       A collection that references terminologies.

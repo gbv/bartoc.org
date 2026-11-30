@@ -38,10 +38,10 @@ function makeTerminologyService() {
     },
     type: [catalogType, fullRepositoryType],
     url: "https://service.example",
-    API: [
+    services: [
       {
-        type: "http://bartoc.org/api-type/jskos",
-        url: "https://service.example/api",
+        api: "http://bartoc.org/api-type/jskos",
+        endpoint: "https://service.example/api",
       },
     ],
     COUNT: 12,

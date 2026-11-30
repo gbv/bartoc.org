@@ -119,11 +119,11 @@
       <MetadataListRow
         :field="isRegistry ? '' : 'api'"
         :label="isRegistry ? 'Services (API)' : 'Data sources'"
-        :items="item.API">
-        <template #item="{ item: endpoint }">
+        :items="item.services || item.API">
+        <template #item="{ item: service }">
           <ServiceLink
             :scheme="{ uri: item.uri }"
-            :endpoint="endpoint" />
+            :endpoint="service" />
         </template>
       </MetadataListRow>
 

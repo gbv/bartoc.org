@@ -93,13 +93,13 @@
           </td>
 
           <td>
-            <template v-if="registryApis(registry).length">
+            <template v-if="registry.services?.length">
               <span
-                v-for="(api, index) in registryApis(registry)"
-                :key="apiKey(registry, api, index)">
+                v-for="(api, index) in registry.services"
+                :key="`${registry.uri}-service-${index}`">
                 <br v-if="index">
-                <a :href="api.url">
-                  {{ apiLabel(api) }}
+                <a :href="api.endpoint">
+                  {{ apiTypeLabels[api.api] || "API" }}
                 </a>
               </span>
             </template>
@@ -138,18 +138,18 @@ library.add(faArrowUpRightFromSquare)
 // Shared table settings.
 const fullRepositoryType = "http://bartoc.org/full-repository"
 const descriptionLength = 100
-const apiTypeLabels = {
-  jskos: "JSKOS API",
-  noterms: "NoTerms API",
-  ols: "OLS API",
-  ontoportal: "OntoPortal API",
-  reconciliation: "Reconciliation API",
-  skohub: "SkoHub",
-  skosmos: "Skosmos API",
-  sparql: "SPARQL endpoint",
-  tematres: "TemaTres API",
-  webservice: "Web service",
-  xtree: "xTree API",
+const apiTypeLabels = { // TODO: use live API types vocabulary instead of hard-coding here
+  "http://bartoc.org/api-type/jskos": "JSKOS API",
+  "http://bartoc.org/api-type/noterms": "NoTerms API",
+  "http://bartoc.org/api-type/ols": "OLS API",
+  "http://bartoc.org/api-type/ontoportal": "OntoPortal API",
+  "http://bartoc.org/api-type/reconciliation": "Reconciliation API",
+  "http://bartoc.org/api-type/skohub": "SkoHub",
+  "http://bartoc.org/api-type/skosmos": "Skosmos API",
+  "http://bartoc.org/api-type/sparql": "SPARQL endpoint",
+  "http://bartoc.org/api-type/tematres": "TemaTres API",
+  "http://bartoc.org/api-type/webservice": "Web service",
+  "http://bartoc.org/api-type/xtree": "xTree API",
 }
 
 const registries = ref([])
@@ -210,10 +210,6 @@ async function loadTerminologyCount(registry) {
 
 
 // Small data helpers.
-// Return API links for a registry.
-function registryApis(registry) {
-  return registry.API || []
-}
 
 // Pick the best label to show.
 function registryLabel(registry) {
@@ -245,17 +241,6 @@ function isTerminologyCountLoading(registry) {
   return pendingTerminologyCountUris.has(registry.uri)
 }
 
-// Build a stable key for API links.
-function apiKey(registry, api, index) {
-  return `${registry.uri}-${api.url || api.type || index}`
-}
-
-// Convert an API type URI into a short label.
-function apiLabel(api) {
-  const type = api.type?.split("/").pop()
-  return apiTypeLabels[type] || type || "API"
-}
-
 // Sort registries by their display label.
 function sortByLabel(items) {
   return [...items].sort((a, b) => registryLabel(a).localeCompare(registryLabel(b)))
@@ -273,7 +258,7 @@ function registryFunction(registry) {
     return "metadata-registries"
   }
 
-  return registryApis(registry).length
+  return registry.services?.length
     ? "terminology-services"
     : "terminology-repositories"
 }

@@ -1,5 +1,5 @@
 <template>
-  <a :href="endpoint.url">{{ endpoint.url }}</a>
+  <a :href="serviceEndpoint">{{ serviceEndpoint }}</a>
   (<item-name :item="apiType" />)
   <a
     v-if="cocoda"
@@ -8,7 +8,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref, watch } from "vue"
+import { onMounted, ref, watch, computed } from "vue"
 import ItemName from "./ItemName.vue"
 import { apiTypesScheme, registryForScheme } from "../utils.js"
 
@@ -25,13 +25,17 @@ const props = defineProps({
   },
 })
 
+// handle both JSKOS service and deprecated API
+const serviceEndpoint = computed(() => props.endpoint?.endpoint || props.endpoint?.url)
+const serviceApi = computed(() => props.endpoint?.endpoint ? props.endpoint.api : props.endpoint?.type)
+
 const cocoda = ref("")
 const apiType = ref({})
 
 async function reload() {
-  cocoda.value = props.endpoint.url.match(/^https?:\/\/(api\.dante\.gbv\.de|coli-conc\.gbv\.de\/api)\//)
+  cocoda.value = serviceEndpoint.value?.match(/^https?:\/\/(api\.dante\.gbv\.de|coli-conc\.gbv\.de\/api)\//)
     ? "https://coli-conc.gbv.de/cocoda/app/?fromScheme=" + encodeURIComponent(props.scheme.uri) : ""
-  apiType.value = { uri: props.endpoint.type }
+  apiType.value = { uri: serviceApi }
 
   const currentApiType = apiType.value
   registry ||= registryForScheme(apiTypesScheme)
