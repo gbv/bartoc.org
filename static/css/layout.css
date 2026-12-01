@@ -93,6 +93,10 @@ a[href*="orcid.org"]:before {
   font-size: var(--cc-font-size-sm);
 }
 
+.metadata-row-label > .fas {
+  padding-right: 0.3em
+}
+
 .action-group {
   display: flex;
   align-items: center;
