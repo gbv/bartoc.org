@@ -49,7 +49,7 @@ const item = {
     },
     {
       uri: "http://bartoc.org/en/node/200",
-      prefLabel: { en: "Mapped Subject" },
+      prefLabel: { en: "Implied Subject" },
       notation: ["200"],
       MAPPING: [{ uri: "mapping:1" }],
     },
@@ -173,10 +173,10 @@ describe("ItemPage (terminology)", () => {
       "/en/node/122",
     )
     expect(rowByLabel(wrapper, "Subject").text()).toContain("Manual Subject (100)")
-    expect(rowByLabel(wrapper, "Subject").text()).not.toContain("Mapped Subject")
+    expect(rowByLabel(wrapper, "Subject").text()).not.toContain("Implied Subject")
     expect(rowByLabel(wrapper, "Subject").get("ul").classes()).toContain("separated-list")
     expect(rowByLabel(wrapper, "Identifiers").get("ul").classes()).toEqual(["metadata-list"])
-    expect(rowByLabel(wrapper, "Mapped Subjects").text()).toContain("Mapped Subject (200)")
+    expect(rowByLabel(wrapper, "Implied Subjects").text()).toContain("Implied Subject (200)")
     expect(rowByLabel(wrapper, "Edition of")).toBeUndefined()
     expect(rowByLabel(wrapper, "Editions")).toBeUndefined()
     expect(wrapper.get(".terminology-editions").text()).toContain(

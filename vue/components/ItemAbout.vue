@@ -83,8 +83,8 @@
         v-if="!isRegistry"
         field="subjects"
         source-field="subject"
-        label="Mapped Subjects"
-        :items="mappedSubjects"
+        label="Implied Subjects"
+        :items="impliedSubjects"
         list-style="inline">
         <template #item="{ item: subject }">
           <ItemLink
@@ -235,12 +235,12 @@ const titles = computed(() => [
 ])
 const displayedKosTypeUris = computed(() => kosTypeUris(props.item))
 const subjects = computed(() => props.item.subject || [])
-// Mapped subjects carry enrichment provenance in MAPPING.
-const mappedSubjects = computed(() => subjects.value.filter(subject => (
+// Implied subjects carry enrichment provenance in MAPPING.
+const impliedSubjects = computed(() => subjects.value.filter(subject => (
   subject && Object.prototype.hasOwnProperty.call(subject, "MAPPING")
 )))
 const manualSubjects = computed(() => subjects.value.filter(
-  subject => !mappedSubjects.value.includes(subject),
+  subject => !impliedSubjects.value.includes(subject),
 ))
 const displayedLanguages = ref((props.item.languages || []).map(code => ({
   code,

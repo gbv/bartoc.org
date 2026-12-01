@@ -117,12 +117,12 @@ function subjectInScheme(subject, schemeUri) {
   )
 }
 
-function isMappedSubject(subject) {
+function isImpliedSubject(subject) {
   return Object.prototype.hasOwnProperty.call(subject || {}, "MAPPING")
 }
 
 // Replace only manually editable subjects of the active scheme.
-// Mapped subjects are hidden from the editor, but must pass through unchanged
+// Implied subjects are hidden from the editor, but must pass through unchanged
 // so the parent can still save the complete subject list.
 function mergeSubjectsByScheme(current, schemeUri, nextSubjects) {
   const result = []
@@ -131,7 +131,7 @@ function mergeSubjectsByScheme(current, schemeUri, nextSubjects) {
   for (const subject of current || []) {
     if (
       subjectInScheme(subject, schemeUri) &&
-      !isMappedSubject(subject)
+      !isImpliedSubject(subject)
     ) {
       if (!inserted) {
         result.push(...nextSubjects)
@@ -166,7 +166,7 @@ const subjects = computed(() =>
 const editableSubjectEntries = computed(() =>
   subjects.value
     .map((subject, index) => ({ subject, index }))
-    .filter(({ subject }) => !isMappedSubject(subject)),
+    .filter(({ subject }) => !isImpliedSubject(subject)),
 )
 
 // An inheritance preview shows the complete source field. The local editor
@@ -200,7 +200,7 @@ const activeProvider = computed(() =>
 const activeSubjects = computed({
   get() {
     return subjects.value.filter(subject =>
-      !isMappedSubject(subject) &&
+      !isImpliedSubject(subject) &&
       subjectInScheme(subject, activeSchemeUri.value),
     )
   },

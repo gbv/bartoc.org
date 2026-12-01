@@ -256,10 +256,10 @@ describe("SubjectEditor", () => {
       prefLabel: { en: "Religion" },
       inScheme: [{ uri: "http://bartoc.org/en/node/241" }],
     }
-    const mappedSubject = {
-      uri: "http://example.org/mapped-subject",
+    const impliedSubject = {
+      uri: "http://example.org/implied-subject",
       notation: ["200"],
-      prefLabel: { en: "Mapped Subject" },
+      prefLabel: { en: "Implied Subject" },
       inScheme: [{ uri: "http://bartoc.org/en/node/241" }],
       MAPPING: [{ uri: "mapping:1" }],
     }
@@ -271,7 +271,7 @@ describe("SubjectEditor", () => {
     }
     const wrapper = mountEditor([
       firstSubject,
-      mappedSubject,
+      impliedSubject,
       lastSubject,
     ])
 
@@ -283,7 +283,7 @@ describe("SubjectEditor", () => {
     const lastValue = wrapper.emitted("update:modelValue").at(-1)[0]
     expect(lastValue).toEqual([
       lastSubject,
-      mappedSubject,
+      impliedSubject,
       firstSubject,
     ])
   })
