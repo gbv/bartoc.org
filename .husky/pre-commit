@@ -1,3 +1,6 @@
+set -e
+
+npm run validate -- -v registry data/registries.ndjson
 npx lint-staged
 npm run test
 

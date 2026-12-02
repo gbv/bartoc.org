@@ -26,6 +26,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Validate registry records
+        run: npm run validate -- -v registry data/registries.ndjson
+
       - name: Run linter
         run: npm run lint
 
