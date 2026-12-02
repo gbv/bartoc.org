@@ -5,8 +5,8 @@ WORKDIR /usr/src/app
 RUN node -v
 RUN npm -v
 
-## We need bash, git, jq
-RUN apk add bash
+## We need bash, coreutils, git, jq
+RUN apk add bash coreutils
 RUN apk add git
 RUN apk add jq
 # Perl needed for some scripts
