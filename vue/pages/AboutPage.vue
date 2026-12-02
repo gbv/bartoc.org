@@ -56,6 +56,19 @@
     </p>
   </section>
 
+  <section class="funding">
+    <h3>Funding</h3>
+    <p>
+      Since 2024, the German Research Foundation (DFG) has supported 
+      the further development of BARTOC as a central platform for discovering 
+      and exploring controlled vocabularies.
+    </p>
+    <p>
+      For more information, see the 
+      <a href="https://gepris.dfg.de/gepris/projekt/542958113">project description in GEPRIS</a>.
+    </p>
+  </section>
+
   <section class="publications">
     <h3>Publications</h3>
     <ul>
