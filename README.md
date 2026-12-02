@@ -46,6 +46,21 @@ git clone https://github.com/gbv/bartoc-vocabularies.git ../bartoc-vocabularies
 ./bin/setup.sh ../jskos-server ../bartoc-vocabularies
 ```
 
+#### Registry records
+
+`data/registries.ndjson` is the current source of truth for registry records.
+The pre-commit hook and both CI workflows validate it; failed validation blocks
+Docker image publication.
+
+To synchronize a local JSKOS Server manually, run:
+
+```bash
+./bin/import-registries.sh ../jskos-server
+```
+
+After a successful DEV deployment, registry synchronization runs automatically
+as configured in [gbv/coli-conc-server@52d743c](https://github.com/gbv/coli-conc-server/commit/52d743c).
+
 #### Updating auxiliary vocabularies
 
 Changes in `bartoc-vocabularies` are not imported automatically.
