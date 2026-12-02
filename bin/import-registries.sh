@@ -19,4 +19,5 @@ cd "$bartoc"
 npm run validate -- -v registry "$registries"
 
 cd "$server"
+npm run reset -- -t registry <<< "yes"
 npm run import -- registry "$registries"
