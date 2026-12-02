@@ -48,9 +48,8 @@ fi
 npm run import -- schemes $BARTOC/data/eurovoc.scheme.ndjson -n
 npm run import -- schemes $BARTOC/data/ilc.scheme.ndjson -n
 
-# Import/replace registries from file (current source of truth)
-yes | npm run reset -- -t registry
-npm run import -- registry $BARTOC/data/registries.ndjson
+# Import registries from their source of truth.
+"$BARTOC/bin/import-registries.sh" "$SERVER" || exit $?
 
 # Import latest dump
 ask "Do you want to import the latest BARTOC dump? (y/N) "
