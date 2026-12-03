@@ -22,7 +22,7 @@ describe("StatsPage", () => {
     })
 
     expect(wrapper.get("h1").text()).toBe("Statistics")
-    expect(wrapper.get("a[href='/vocabularies']").text()).toBe("2345 vocabularies")
+    expect(wrapper.get("a[href='/vocabularies']").text()).toBe("2345 terminologies and terminology editions")
     expect(wrapper.get("a[href='/data/reports/growth.csv']").exists()).toBe(true)
     expect(wrapper.get("a[href='/data/reports/stats.json']").exists()).toBe(true)
     expect(wrapper.text()).toContain("Missing abstract (42 warnings)")
