@@ -200,7 +200,7 @@ The dump command also creates quality reports as JSON and CSV files. `validation
 To harvest terminologies from known registries, reconcile them with BARTOC and generate CSV reports, run:
 
 ~~~sh
-node bin/registry-vocs.js
+node bin/registry-harvest.js
 node bin/registry-reconcile.js
 node bin/registry-report.js
 ~~~

@@ -107,7 +107,7 @@ export async function harvestRegistries({
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2)
   if (args.length > 1 || args[0] === "--help" || args[0] === "-h") {
-    console.log("Usage: node bin/registry-vocs.js [BARTOC registry ID or URI]")
+    console.log("Usage: node bin/registry-harvest.js [BARTOC registry ID or URI]")
     process.exitCode = args.length > 1 ? 1 : 0
   } else {
     try {
