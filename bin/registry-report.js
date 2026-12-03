@@ -2,29 +2,19 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
-
-// Quote CSV text and protect spreadsheet users from formula injection.
+// Quote CSV text; a leading apostrophe keeps formula-like values inert in spreadsheets.
 function csvField(value) {
-  if (value == null) {
-    return ""
-  }
-
   if (typeof value !== "string") {
-    return String(value)
+    return value == null ? "" : String(value)
   }
 
-  if (/^\s*[=+@-]|^[\t\r\n]/.test(value)) {
-    value = "'" + value
-  }
-
-  return `"${value.replaceAll("\"", "\"\"")}"`
+  const safe = /^\s*[=+@-]|^[\t\r\n]/.test(value) ? `'${value}` : value
+  return `"${safe.replaceAll("\"", "\"\"")}"`
 }
-
 
 function toCsv(rows) {
   return rows.map(row => row.map(csvField).join(",")).join("\n") + "\n"
 }
-
 
 function getStatus(matches) {
   if (matches.length === 0) {
@@ -38,7 +28,6 @@ function getStatus(matches) {
   return "ambiguous"
 }
 
-
 // Match rate is based on unambiguous matches, not all candidates.
 function summaryRow(registryId, counts) {
   const { total, matched, unmatched, ambiguous } = counts
@@ -47,13 +36,13 @@ function summaryRow(registryId, counts) {
   return [registryId, total, matched, unmatched, ambiguous, matchRate]
 }
 
-
 // Read reconciled snapshots locally, without querying BARTOC again.
 export async function generateReports({
   selector,
   source = path.resolve("data/reconciled"),
   destination = path.resolve("data/registry-reports"),
 } = {}) {
+  // An ID selects a directory; a full URI also checks the snapshot's registry.
   const selected = selector?.replace(/\/$/, "")
   const id = selected?.split("/").pop()
 
@@ -68,6 +57,7 @@ export async function generateReports({
     ambiguous: 0,
   }
 
+  // Count harvested rows per registry and overall. Track unique BARTOC records separately.
   const totals = { ...emptyCounts }
   const summary = new Map()
   const distinctMatches = new Set()
@@ -116,19 +106,18 @@ export async function generateReports({
 
       const status = getStatus(matches)
 
-      // Update both registry-specific and global counters.
-      for (const counter of [counts, totals]) {
-        counter.total++
-        counter[status]++
-      }
+      // Repeated harvested records remain separate rows in both counts.
+      counts.total++
+      counts[status]++
+      totals.total++
+      totals[status]++
 
-      // Count distinct BARTOC records from unambiguous matches only.
+      // Several matched rows may refer to one BARTOC record; ambiguous rows do not count here.
       if (status === "matched") {
         distinctMatches.add(matches[0])
       }
 
-      const title = scheme.prefLabel?.en ||
-        Object.values(scheme.prefLabel || {})[0]
+      const title = scheme.prefLabel?.en || Object.values(scheme.prefLabel || {})[0]
 
       details.push([
         snapshot.registry,
@@ -145,11 +134,11 @@ export async function generateReports({
     }
   }
 
+  // A missing or misspelled selector should not create an empty report.
   if (!summary.size) {
     throw new Error("No reconciled snapshots found")
   }
 
-  // Generate one summary row per registry and a final totals row.
   const summaryRows = [[
     "registryId",
     "total",
@@ -170,15 +159,8 @@ export async function generateReports({
 
   await fs.mkdir(output, { recursive: true })
 
-  await fs.writeFile(
-    path.join(output, "summary.csv"),
-    toCsv(summaryRows),
-  )
-
-  await fs.writeFile(
-    path.join(output, "terminologies.csv"),
-    toCsv(details),
-  )
+  await fs.writeFile(path.join(output, "summary.csv"), toCsv(summaryRows))
+  await fs.writeFile(path.join(output, "terminologies.csv"), toCsv(details))
 
   return {
     registries: summary.size,
@@ -188,8 +170,7 @@ export async function generateReports({
   }
 }
 
-
-// Run the CLI only when the script is executed directly.
+// Importing the generator must not run the CLI.
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2)
 
