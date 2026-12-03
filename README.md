@@ -195,6 +195,23 @@ To regularly update dumps, add a cronjob with command `npm run dump`. Dumps are 
 
 The dump command also creates quality reports as JSON and CSV files. `validation-errors.json` lists records with validation errors, and `summary.json` groups validation errors and quality warnings by record.
 
+### Registry harvesting
+
+To harvest terminologies from known registries, reconcile them with BARTOC and generate CSV reports, run:
+
+~~~sh
+node bin/registry-vocs.js
+node bin/registry-reconcile.js
+node bin/registry-report.js
+~~~
+
+Results are stored in `data/harvested`, `data/reconciled` and `data/registry-reports`, respectively.
+
+Reconciliation is based on exact URI and identifier matching. The CSV reports contain statistics per registry and details of matched, unmatched and ambiguous terminologies.
+
+Each script accepts an optional registry ID or URI to process a single registry.
+
+
 ## Quality API
 
 BARTOC exposes generated quality reports through an **experimental** read-only API at `/quality/`.
