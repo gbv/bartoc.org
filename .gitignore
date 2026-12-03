@@ -27,6 +27,7 @@ data/languages.concepts.ndjson
 data/dumps/
 data/reports/
 data/harvested/
+data/reconciled/
 
 # pm2 ecosystem file
 ecosystem.config.json
