@@ -17,10 +17,36 @@ const ignore = new Set([
   "http://bartoc.org/en/node/18943", // BARTOC Skosmos
 ])
 
+export async function harvestRegistry(registry, service, createService = config => cdk.initializeRegistry(config)) {
+  const { api, endpoint } = service
+  const type = api.split("/").pop()
+  const provider = createService({ api, endpoint, timeout: 30000 })
+  provider.logRequest = url => console.log(url)
+  const schemes = type === "jskos"
+    ? await provider.getSchemes({ params: { limit: 9999 } })
+    : await provider.getSchemes()
+
+  if (!Array.isArray(schemes) || !schemes.length) {
+    throw new Error("The service returned no terminologies")
+  }
+
+  return {
+    registry: registry.uri,
+    api,
+    endpoint,
+    harvestedAt: new Date().toISOString(),
+    schemes: schemes.map(scheme => {
+      const record = { ...scheme }
+      delete record._registry
+      return record
+    }),
+  }
+}
+
 export async function harvestRegistries({
   selector,
   fetchImpl = fetch,
-  createService = service => cdk.initializeRegistry(service),
+  createService,
   destination = path.resolve("data/harvested"),
 } = {}) {
   const url = new URL("registries?limit=1000", config.backend.api).href
@@ -60,34 +86,14 @@ export async function harvestRegistries({
       console.log(`${registry.prefLabel?.en || registry.uri}: ${endpoint}`)
 
       try {
-        const service = createService({ api, endpoint, timeout: 30000 })
-        service.logRequest = url => console.log(url)
-        const schemes = type === "jskos"
-          ? await service.getSchemes({ params: { limit: 9999 } })
-          : await service.getSchemes()
-
-        if (!Array.isArray(schemes) || !schemes.length) {
-          throw new Error("The service returned no terminologies")
-        }
-
-        const snapshot = {
-          registry: registry.uri,
-          api,
-          endpoint,
-          harvestedAt: new Date().toISOString(),
-          schemes: schemes.map(scheme => {
-            const record = { ...scheme }
-            delete record._registry
-            return record
-          }),
-        }
+        const snapshot = await harvestRegistry(registry, { api, endpoint }, createService)
         await fs.mkdir(path.dirname(file), { recursive: true })
         const temporary = `${file}.tmp`
         await fs.writeFile(temporary, `${JSON.stringify(snapshot, null, 2)}\n`)
         await fs.rename(temporary, file)
 
         result.harvested++
-        console.log(`${schemes.length} terminologies written to ${file}`)
+        console.log(`${snapshot.schemes.length} terminologies written to ${file}`)
       } catch (error) {
         result.failed++
         console.error(`${registry.uri} ${endpoint}: ${error.message}`)
