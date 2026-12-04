@@ -8,7 +8,7 @@ vi.mock("../../config/index.js", () => ({
   default: { backend: { api: "https://bartoc.example/api/" } },
 }))
 
-import { harvestRegistries } from "../../bin/registry-harvest.js"
+import { harvestRegistries } from "../../src/registryHarvest.js"
 
 const jskos = "http://bartoc.org/api-type/jskos"
 const ols = "http://bartoc.org/api-type/ols"
