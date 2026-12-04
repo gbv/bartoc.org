@@ -31,10 +31,9 @@ export async function harvestRegistry(registry, service, createService = config 
   }
 
   return {
-    registry: registry.uri,
-    api,
-    endpoint,
-    harvestedAt: new Date().toISOString(),
+    uri: registry.uri,
+    services: [{ api, endpoint }],
+    created: new Date().toISOString(),
     schemes: schemes.map(scheme => {
       const record = { ...scheme }
       delete record._registry

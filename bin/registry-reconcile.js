@@ -143,7 +143,7 @@ export async function reconcileRegistries({
 
       // When a full URI is provided, verify the registry identity
       // against the snapshot metadata, not just the directory name.
-      if (selector?.includes(":") && snapshot.registry !== selector) {
+      if (selector?.includes(":") && snapshot.uri !== selector) {
         continue
       }
 

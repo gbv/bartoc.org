@@ -42,7 +42,7 @@ export async function generateReports({
   source = path.resolve("data/reconciled"),
   destination = path.resolve("data/registry-reports"),
 } = {}) {
-  // An ID selects a directory; a full URI also checks the snapshot's registry.
+  // An ID selects a directory; a full URI also checks the snapshot's URI.
   const selected = selector?.replace(/\/$/, "")
   const id = selected?.split("/").pop()
 
@@ -84,20 +84,22 @@ export async function generateReports({
       await fs.readFile(path.join(source, file), "utf8"),
     )
 
-    if (selected?.includes(":") && snapshot.registry !== selected) {
+    if (selected?.includes(":") && snapshot.uri !== selected) {
       continue
     }
 
-    if (!snapshot.registry || !Array.isArray(snapshot.schemes)) {
+    if (!snapshot.uri || !Array.isArray(snapshot.services) || !snapshot.services.length ||
+        !Array.isArray(snapshot.schemes)) {
       throw new Error(`Invalid reconciled snapshot: ${file}`)
     }
 
     // Group multiple services of the same registry into one summary row.
-    if (!summary.has(snapshot.registry)) {
-      summary.set(snapshot.registry, { ...emptyCounts })
+    if (!summary.has(snapshot.uri)) {
+      summary.set(snapshot.uri, { ...emptyCounts })
     }
 
-    const counts = summary.get(snapshot.registry)
+    const counts = summary.get(snapshot.uri)
+    const { api, endpoint } = snapshot.services[0]
 
     for (const { scheme, matches } of snapshot.schemes) {
       if (!scheme || !Array.isArray(matches)) {
@@ -120,10 +122,10 @@ export async function generateReports({
       const title = scheme.prefLabel?.en || Object.values(scheme.prefLabel || {})[0]
 
       details.push([
-        snapshot.registry,
-        snapshot.api,
-        snapshot.endpoint,
-        snapshot.harvestedAt,
+        snapshot.uri,
+        api,
+        endpoint,
+        snapshot.created,
         title,
         (scheme.notation || []).join("|"),
         scheme.uri,

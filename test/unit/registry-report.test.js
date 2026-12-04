@@ -24,13 +24,16 @@ afterEach(async () => {
 // Create a reconciled snapshot for testing.
 async function writeSnapshot(id, name, schemes) {
   const directory = path.join(source, id)
+  const type = name.split("-")[1].replace(".json", "")
 
   await fs.mkdir(directory, { recursive: true })
 
   await fs.writeFile(
     path.join(directory, name),
     JSON.stringify({
-      registry: `http://bartoc.org/en/node/${id}`,
+      uri: `http://bartoc.org/en/node/${id}`,
+      services: [{ api: `http://bartoc.org/api-type/${type}`, endpoint: `https://example.org/${type}` }],
+      created: "2026-12-01T10:00:00.000Z",
       schemes,
     }),
   )
@@ -84,8 +87,11 @@ it("generates CSV reports with correct counts and match rates", async () => {
     path.join(destination, "terminologies.csv"), "utf8",
   )
 
-  // One header and five terminology rows.
-  expect(details.trim().split("\n")).toHaveLength(6)
+  // Keep the CSV columns and values unchanged despite the new snapshot fields.
+  const detailRows = details.trim().split("\n")
+  expect(detailRows).toHaveLength(6)
+  expect(detailRows[0]).toBe("\"registry\",\"api\",\"endpoint\",\"harvestedAt\",\"title\",\"notation\",\"uri\",\"identifier\",\"matches\",\"status\"")
+  expect(detailRows[1]).toContain("\"http://bartoc.org/en/node/42\",\"http://bartoc.org/api-type/ols\",\"https://example.org/ols\",\"2026-12-01T10:00:00.000Z\"")
 
   // CSV escaping of quotes and commas.
   expect(details).toContain("\"A \"\"quoted\"\", title\"")

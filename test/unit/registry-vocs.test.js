@@ -107,10 +107,9 @@ describe("registry harvesting", () => {
     expect(result).toEqual({ registries: 1, harvested: 1, failed: 0 })
     expect(content.endsWith("\n")).toBe(true)
     expect(JSON.parse(content)).toEqual({
-      registry: "http://bartoc.org/en/node/10",
-      api: ols,
-      endpoint: "https://example.org/ols",
-      harvestedAt: expect.any(String),
+      uri: "http://bartoc.org/en/node/10",
+      services: [{ api: ols, endpoint: "https://example.org/ols" }],
+      created: expect.any(String),
       schemes: [
         { uri: "https://example.org/scheme", VOCID: "first", identifier: ["id-1"], notation: ["one"] },
         { uri: "https://example.org/scheme", VOCID: "second", identifier: ["id-2"], notation: ["two"] },

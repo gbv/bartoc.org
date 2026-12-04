@@ -76,9 +76,9 @@ it("reconciles snapshots and continues after errors", async () => {
   }
 
   const snapshot = {
-    registry: "http://bartoc.org/en/node/42",
-    api: "http://bartoc.org/api-type/ols",
-    harvestedAt: "2026-12-01T10:00:00.000Z",
+    uri: "http://bartoc.org/en/node/42",
+    services: [{ api: "http://bartoc.org/api-type/ols", endpoint: "https://example.org/ols" }],
+    created: "2026-12-01T10:00:00.000Z",
     schemes: [scheme, scheme],
   }
 
@@ -92,7 +92,7 @@ it("reconciles snapshots and continues after errors", async () => {
       path.join(directory, "01-ols.json"),
       JSON.stringify({
         ...snapshot,
-        registry: `http://bartoc.org/en/node/${id}`,
+        uri: `http://bartoc.org/en/node/${id}`,
         schemes: id === "43" ? null : snapshot.schemes,
       }),
     )
@@ -103,7 +103,7 @@ it("reconciles snapshots and continues after errors", async () => {
   ], { _totalCount: 1 }))
 
   // Reconcile a single registry by ID or URI.
-  for (const selector of ["42", snapshot.registry]) {
+  for (const selector of ["42", snapshot.uri]) {
     expect(await reconcileRegistries({
       selector, source, destination,
     })).toEqual({ written: 1, failed: 0 })
