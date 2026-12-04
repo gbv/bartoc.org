@@ -60,6 +60,7 @@ describe("registry harvesting", () => {
       registry("2054", [{ api: jskos, endpoint: "https://bartoc.example/api" }]),
       registry("18926", [{ api: jskos, endpoint: "https://coli-conc.example/api" }]),
       registry("18943", [{ api: skosmos, endpoint: "https://skosmos.example/api" }]),
+      registry("18935", [{ api: ols, endpoint: "https://nfdi4ing.example/api" }]),
       registry("19999", [{ api: jskos, endpoint: "https://dante.example/api" }]),
     ]
     const fetchImpl = vi.fn(async () => apiResponse(registries))

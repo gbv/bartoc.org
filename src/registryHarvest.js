@@ -15,6 +15,7 @@ const ignore = new Set([
   "http://bartoc.org/en/node/2054", // BARTOC
   "http://bartoc.org/en/node/18926", // coli-conc
   "http://bartoc.org/en/node/18943", // BARTOC Skosmos
+  "http://bartoc.org/en/node/18935", // NFDI4Ing is now a TIB collection
 ])
 
 export async function harvestRegistry(registry, service, createService = config => cdk.initializeRegistry(config)) {
