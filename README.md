@@ -197,7 +197,7 @@ The dump command also creates quality reports as JSON and CSV files. `validation
 
 ### Registry harvesting
 
-To harvest terminologies from known registries, reconcile them with BARTOC and generate CSV reports, run:
+To harvest terminologies from known registries, reconcile them with BARTOC and generate a JSON summary, run:
 
 ~~~sh
 node bin/registry-harvest.js
@@ -207,9 +207,10 @@ node bin/registry-report.js
 
 Results are stored in `data/harvested`, `data/reconciled` and `data/registry-reports`, respectively.
 
-Reconciliation is based on exact URI and identifier matching. The CSV reports contain statistics per registry and details of matched, unmatched and ambiguous terminologies.
+Reconciliation is based on exact URI and identifier matching. `data/registry-reports/summary.json` contains one entry per registry and API type, with counts and the filename of the detailed reconciled snapshot.
 
 Each script accepts an optional registry ID or URI to process a single registry.
+Harvesting also accepts a local JSON file containing one registry.
 
 
 ## Quality API

@@ -38,24 +38,13 @@ async function writeSnapshot(id, type, schemes) {
   )
 }
 
-it("generates CSV reports with correct counts and match rates", async () => {
-  const matched = {
-    prefLabel: { en: "A \"quoted\", title" },
-    MATCHES: ["bartoc:1"],
-  }
-
-  const unmatched = {
-    prefLabel: { en: "Unknown" },
-    MATCHES: [],
-  }
-
-  const ambiguous = {
-    prefLabel: { en: "Ambiguous" },
-    MATCHES: ["bartoc:1", "bartoc:2"],
-  }
+it("summarizes each registry and API type", async () => {
+  const matched = { MATCHES: ["bartoc:1"] }
+  const unmatched = { MATCHES: [] }
+  const ambiguous = { MATCHES: ["bartoc:1", "bartoc:2"] }
 
   // Multiple snapshots and repeated matches.
-  await writeSnapshot("42", "ols", [matched, matched])
+  await writeSnapshot("42", "ols", [matched, matched, unmatched])
   await writeSnapshot("42", "skosmos", [unmatched, ambiguous])
   await writeSnapshot("43", "jskos", [matched])
 
@@ -63,45 +52,37 @@ it("generates CSV reports with correct counts and match rates", async () => {
 
   expect(report).toEqual({
     registries: 2,
-    total: 5,
+    total: 6,
     matched: 3,
-    unmatched: 1,
+    unmatched: 2,
     ambiguous: 1,
-    distinctMatches: 1,
     output: destination,
   })
 
-  const summary = await fs.readFile(
-    path.join(destination, "summary.csv"), "utf8",
-  )
-
-  expect(summary.trim().split("\n")).toEqual([
-    "\"registryId\",\"total\",\"matched\",\"unmatched\",\"ambiguous\",\"matchRate\"",
-    "\"42\",4,2,1,1,50",
-    "\"43\",1,1,0,0,100",
-    "\"TOTAL\",5,3,1,1,60",
+  expect(await fs.readdir(destination)).toEqual(["summary.json"])
+  const summary = JSON.parse(await fs.readFile(path.join(destination, "summary.json"), "utf8"))
+  expect(summary).toEqual([
+    {
+      uri: "http://bartoc.org/en/node/42", api: "http://bartoc.org/api-type/ols",
+      created: "2026-12-01T10:00:00.000Z", total: 3, matched: 2,
+      unmatched: 1, ambiguous: 0, file: "42-ols.json", matchRate: 66.67,
+    },
+    {
+      uri: "http://bartoc.org/en/node/42", api: "http://bartoc.org/api-type/skosmos",
+      created: "2026-12-01T10:00:00.000Z", total: 2, matched: 0,
+      unmatched: 1, ambiguous: 1, file: "42-skosmos.json", matchRate: 0,
+    },
+    {
+      uri: "http://bartoc.org/en/node/43", api: "http://bartoc.org/api-type/jskos",
+      created: "2026-12-01T10:00:00.000Z", total: 1, matched: 1,
+      unmatched: 0, ambiguous: 0, file: "43-jskos.json", matchRate: 100,
+    },
   ])
-
-  const details = await fs.readFile(
-    path.join(destination, "terminologies.csv"), "utf8",
-  )
-
-  // Keep the CSV columns and values unchanged despite the new snapshot fields.
-  const detailRows = details.trim().split("\n")
-  expect(detailRows).toHaveLength(6)
-  expect(detailRows[0]).toBe("\"registry\",\"api\",\"endpoint\",\"harvestedAt\",\"title\",\"notation\",\"uri\",\"identifier\",\"matches\",\"status\"")
-  expect(detailRows[1]).toContain("\"http://bartoc.org/en/node/42\",\"http://bartoc.org/api-type/ols\",\"https://example.org/ols\",\"2026-12-01T10:00:00.000Z\"")
-
-  // CSV escaping of quotes and commas.
-  expect(details).toContain("\"A \"\"quoted\"\", title\"")
 })
 
 
-it("generates a report for a single registry", async () => {
-  const record = {
-    identifier: ["id:a"],
-    MATCHES: ["bartoc:1"],
-  }
+it("generates a summary for a selected registry", async () => {
+  const record = { MATCHES: ["bartoc:1"] }
 
   await writeSnapshot("42", "ols", [record])
   await writeSnapshot("43", "ols", [record])
@@ -116,6 +97,8 @@ it("generates a report for a single registry", async () => {
     expect(report.registries).toBe(1)
     expect(report.total).toBe(1)
     expect(report.output).toBe(path.join(destination, "42"))
+    const summary = JSON.parse(await fs.readFile(path.join(report.output, "summary.json"), "utf8"))
+    expect(summary.map(row => row.file)).toEqual(["42-ols.json"])
   }
 
   expect(await fs.readdir(destination)).toEqual(["42"])

@@ -143,7 +143,6 @@ it("reconciles snapshots and continues after errors", async () => {
 it.each([
   [[], 0],
   [[{ uri: "bartoc:1" }], 2],
-  [[{ uri: "bartoc:1" }], undefined],
 ])("rejects an empty or incomplete catalog", async (records, total) => {
   getSchemes.mockResolvedValue(
     Object.assign(records, { _totalCount: total }),

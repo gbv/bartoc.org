@@ -15,8 +15,7 @@ if (args.length > 1 || args[0] === "--help" || args[0] === "-h") {
     console.log(`Matched: ${report.matched}`)
     console.log(`Unmatched: ${report.unmatched}`)
     console.log(`Ambiguous: ${report.ambiguous}`)
-    console.log(`Distinct unambiguous BARTOC matches: ${report.distinctMatches}`)
-    console.log(`Reports written to ${report.output}`)
+    console.log(`Summary written to ${report.output}/summary.json`)
   } catch (error) {
     console.error(error.message)
     process.exitCode = 1
