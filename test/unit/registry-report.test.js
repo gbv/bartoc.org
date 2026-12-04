@@ -5,7 +5,7 @@ import path from "node:path"
 
 import { beforeEach, afterEach, expect, it } from "vitest"
 
-import { generateReports } from "../../bin/registry-report.js"
+import { generateReports } from "../../src/registryReport.js"
 
 let temporary
 let source

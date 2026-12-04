@@ -6,7 +6,7 @@ import path from "node:path"
 import { beforeEach, afterEach, expect, it, vi } from "vitest"
 
 import config from "../../config/index.js"
-import { createMatcher, reconcileRegistries } from "../../bin/registry-reconcile.js"
+import { createMatcher, reconcileRegistries } from "../../src/registryReconcile.js"
 
 vi.mock("../../config/index.js", () => ({
   default: {
