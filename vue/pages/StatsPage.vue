@@ -4,11 +4,11 @@
   <div class="stats-layout">
     <section class="stats-panel stats-panel--summary">
       <h4>
-        Vocabularies
+        Terminologies
       </h4>
       <p>
         BARTOC contains information about
-        <a href="/vocabularies">{{ schemesCount }} vocabularies</a>.
+        <a href="/vocabularies">{{ schemesCount }} terminologies and terminology editions</a>.
         The data is <a href="/download">freely available for download</a>.
         See <a href="/tracker">recent changes</a> for modifications.
       </p>
@@ -19,14 +19,14 @@
         Registries
       </h4>
       <p>
-        BARTOC is not the only vocabulary registry.
+        BARTOC is not the only terminology registry.
         We have catalogued
         <a href="/registries">terminology registries</a>,
         including
         <a href="/registries?type=http://bartoc.org/full-repository">
           repositories or services
         </a>
-        with full access to vocabulary content.
+        with full access to terminology content.
       </p>
     </section>
 
