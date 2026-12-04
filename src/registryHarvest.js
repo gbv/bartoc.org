@@ -48,14 +48,24 @@ export async function harvestRegistries({
   createService,
   destination = path.resolve("data/harvested"),
 } = {}) {
-  const url = new URL("registries?limit=1000", config.backend.api).href
-  const response = await fetchImpl(url)
-  if (!response.ok) {
-    throw new Error(`Could not load registries (${response.status} ${response.statusText})`)
-  }
-  const registries = await response.json()
-  if (!Array.isArray(registries)) {
-    throw new Error("The registries API did not return an array")
+  const fromFile = selector?.endsWith(".json")
+  let registries
+  if (fromFile) {
+    const registry = JSON.parse(await fs.readFile(selector, "utf8"))
+    if (typeof registry?.uri !== "string" || Array.isArray(registry)) {
+      throw new Error("The JSON file must contain one registry object with a URI")
+    }
+    registries = [registry]
+  } else {
+    const url = new URL("registries?limit=1000", config.backend.api).href
+    const response = await fetchImpl(url)
+    if (!response.ok) {
+      throw new Error(`Could not load registries (${response.status} ${response.statusText})`)
+    }
+    registries = await response.json()
+    if (!Array.isArray(registries)) {
+      throw new Error("The registries API did not return an array")
+    }
   }
 
   const result = { registries: 0, harvested: 0, failed: 0 }
@@ -63,7 +73,7 @@ export async function harvestRegistries({
   for (const registry of registries) {
     const id = registry.uri?.replace(/\/$/, "").split("/").pop()
     if (registry.endDate || ignore.has(registry.uri) ||
-        (selector && selector !== registry.uri && selector !== id)) {
+        (selector && !fromFile && selector !== registry.uri && selector !== id)) {
       continue
     }
     const seen = new Set()

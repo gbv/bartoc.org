@@ -4,7 +4,7 @@ import { harvestRegistries } from "../src/registryHarvest.js"
 
 const args = process.argv.slice(2)
 if (args.length > 1 || args[0] === "--help" || args[0] === "-h") {
-  console.log("Usage: node bin/registry-harvest.js [BARTOC registry ID or URI]")
+  console.log("Usage: node bin/registry-harvest.js [BARTOC registry ID, URI, or JSON file]")
   process.exitCode = args.length > 1 ? 1 : 0
 } else {
   try {

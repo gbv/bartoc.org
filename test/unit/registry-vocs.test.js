@@ -84,6 +84,31 @@ describe("registry harvesting", () => {
     }
   })
 
+  it("harvests one registry from a local JSON file without querying the API", async () => {
+    const directory = await temporaryDirectory()
+    const file = path.join(directory, "registry.json")
+    const destination = path.join(directory, "harvested")
+    const fetchImpl = vi.fn()
+    const record = registry("42", [{ api: ols, endpoint: "https://example.org/ols" }])
+    await fs.writeFile(file, JSON.stringify(record))
+
+    const result = await harvestRegistries({
+      selector: file,
+      fetchImpl,
+      createService: () => ({ getSchemes: async () => [{ uri: "https://example.org/scheme" }] }),
+      destination,
+    })
+
+    expect(fetchImpl).not.toHaveBeenCalled()
+    expect(result).toEqual({ registries: 1, harvested: 1, failed: 0 })
+    const snapshot = JSON.parse(await fs.readFile(path.join(destination, "42-ols.json"), "utf8"))
+    expect(snapshot).toMatchObject({
+      uri: record.uri,
+      services: record.services,
+      schemes: [{ uri: "https://example.org/scheme" }],
+    })
+  })
+
   it("writes provenance and duplicate schemes without SDK details", async () => {
     const destination = await temporaryDirectory()
     const sdkRegistry = { internal: true }
