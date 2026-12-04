@@ -101,7 +101,7 @@ describe("registry harvesting", () => {
     })
 
     const content = await fs.readFile(
-      path.join(destination, "10", "01-ols.json"),
+      path.join(destination, "10-ols.json"),
       "utf8",
     )
     expect(result).toEqual({ registries: 1, harvested: 1, failed: 0 })
@@ -118,7 +118,7 @@ describe("registry harvesting", () => {
     expect(schemes.every(scheme => scheme._registry === sdkRegistry)).toBe(true)
   })
 
-  it("stores each service separately with the JSKOS limit and timeout", async () => {
+  it("stores the first service of each type with the JSKOS limit and timeout", async () => {
     const destination = await temporaryDirectory()
     const getSchemes = Object.fromEntries([jskos, ols, skosmos].map(api => [
       api, vi.fn(async () => [{ uri: `https://example.org/${api.split("/").pop()}` }]),
@@ -129,8 +129,10 @@ describe("registry harvesting", () => {
       fetchImpl: vi.fn(async () => apiResponse([
         registry("20", [
           { api: jskos, endpoint: "https://example.org/jskos" },
+          { api: jskos, endpoint: "https://example.org/jskos-second" },
           { api: "unsupported", endpoint: "https://example.org/other" },
           { api: ols, endpoint: "https://example.org/ols" },
+          { api: ols, endpoint: "https://example.org/ols-second" },
           { api: skosmos, endpoint: "https://example.org/skosmos" },
         ]),
       ])),
@@ -139,10 +141,15 @@ describe("registry harvesting", () => {
     })
 
     expect(result).toEqual({ registries: 1, harvested: 3, failed: 0 })
-    expect((await fs.readdir(path.join(destination, "20"))).sort()).toEqual([
-      "01-jskos.json",
-      "02-ols.json",
-      "03-skosmos.json",
+    expect((await fs.readdir(destination)).sort()).toEqual([
+      "20-jskos.json",
+      "20-ols.json",
+      "20-skosmos.json",
+    ])
+    expect(createService.mock.calls.map(([service]) => service.endpoint)).toEqual([
+      "https://example.org/jskos",
+      "https://example.org/ols",
+      "https://example.org/skosmos",
     ])
     expect(createService.mock.calls.map(([service]) => service.timeout))
       .toEqual([30000, 30000, 30000])
@@ -153,10 +160,8 @@ describe("registry harvesting", () => {
 
   it("keeps previous snapshots when a service fails or returns no records", async () => {
     const destination = await temporaryDirectory()
-    const registryDirectory = path.join(destination, "30")
-    await fs.mkdir(registryDirectory)
-    const failedSnapshot = path.join(registryDirectory, "01-jskos.json")
-    const emptySnapshot = path.join(registryDirectory, "02-ols.json")
+    const failedSnapshot = path.join(destination, "30-jskos.json")
+    const emptySnapshot = path.join(destination, "30-ols.json")
     await fs.writeFile(failedSnapshot, "previous failed service snapshot\n")
     await fs.writeFile(emptySnapshot, "previous empty service snapshot\n")
 
@@ -186,7 +191,7 @@ describe("registry harvesting", () => {
       .toBe("previous failed service snapshot\n")
     expect(await fs.readFile(emptySnapshot, "utf8"))
       .toBe("previous empty service snapshot\n")
-    expect(await fs.readFile(path.join(registryDirectory, "03-skosmos.json"), "utf8"))
+    expect(await fs.readFile(path.join(destination, "30-skosmos.json"), "utf8"))
       .toContain("https://example.org/scheme")
     expect(console.error).toHaveBeenCalledTimes(2)
   })

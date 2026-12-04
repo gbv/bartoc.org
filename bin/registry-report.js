@@ -42,12 +42,12 @@ export async function generateReports({
   source = path.resolve("data/reconciled"),
   destination = path.resolve("data/registry-reports"),
 } = {}) {
-  // An ID selects a directory; a full URI also checks the snapshot's URI.
+  // An ID selects flat snapshot filenames; a full URI also checks their metadata.
   const selected = selector?.replace(/\/$/, "")
   const id = selected?.split("/").pop()
 
   const files = await Array.fromAsync(
-    fs.glob("*/*.json", { cwd: source }),
+    fs.glob("*.json", { cwd: source }),
   )
 
   const emptyCounts = {
@@ -76,7 +76,7 @@ export async function generateReports({
   ]]
 
   for (const file of files.sort()) {
-    if (id && path.dirname(file) !== id) {
+    if (id && !file.startsWith(`${id}-`)) {
       continue
     }
 
@@ -101,8 +101,9 @@ export async function generateReports({
     const counts = summary.get(snapshot.uri)
     const { api, endpoint } = snapshot.services[0]
 
-    for (const { scheme, matches } of snapshot.schemes) {
-      if (!scheme || !Array.isArray(matches)) {
+    for (const scheme of snapshot.schemes) {
+      const matches = scheme?.MATCHES
+      if (!Array.isArray(matches)) {
         throw new Error(`Invalid reconciliation result in ${file}`)
       }
 

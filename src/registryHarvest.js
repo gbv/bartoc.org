@@ -66,21 +66,22 @@ export async function harvestRegistries({
         (selector && selector !== registry.uri && selector !== id)) {
       continue
     }
-    const services = registry.services?.filter(({ api, endpoint }) =>
-      supported.has(api) && endpoint,
-    ) || []
+    const seen = new Set()
+    const services = registry.services?.filter(({ api, endpoint }) => {
+      if (!supported.has(api) || !endpoint || seen.has(api)) {
+        return false
+      }
+      seen.add(api)
+      return true
+    }) || []
     if (!services.length) {
       continue
     }
     result.registries++
 
-    for (const [index, { api, endpoint }] of services.entries()) {
+    for (const { api, endpoint } of services) {
       const type = api.split("/").pop()
-      const file = path.join(
-        destination,
-        id,
-        `${String(index + 1).padStart(2, "0")}-${type}.json`,
-      )
+      const file = path.join(destination, `${id}-${type}.json`)
 
       console.log(`${registry.prefLabel?.en || registry.uri}: ${endpoint}`)
 

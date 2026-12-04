@@ -22,14 +22,13 @@ afterEach(async () => {
 })
 
 // Create a reconciled snapshot for testing.
-async function writeSnapshot(id, name, schemes) {
-  const directory = path.join(source, id)
-  const type = name.split("-")[1].replace(".json", "")
+async function writeSnapshot(id, type, schemes) {
+  const file = `${id}-${type}.json`
 
-  await fs.mkdir(directory, { recursive: true })
+  await fs.mkdir(source, { recursive: true })
 
   await fs.writeFile(
-    path.join(directory, name),
+    path.join(source, file),
     JSON.stringify({
       uri: `http://bartoc.org/en/node/${id}`,
       services: [{ api: `http://bartoc.org/api-type/${type}`, endpoint: `https://example.org/${type}` }],
@@ -41,24 +40,24 @@ async function writeSnapshot(id, name, schemes) {
 
 it("generates CSV reports with correct counts and match rates", async () => {
   const matched = {
-    scheme: { prefLabel: { en: "A \"quoted\", title" } },
-    matches: ["bartoc:1"],
+    prefLabel: { en: "A \"quoted\", title" },
+    MATCHES: ["bartoc:1"],
   }
 
   const unmatched = {
-    scheme: { prefLabel: { en: "Unknown" } },
-    matches: [],
+    prefLabel: { en: "Unknown" },
+    MATCHES: [],
   }
 
   const ambiguous = {
-    scheme: { prefLabel: { en: "Ambiguous" } },
-    matches: ["bartoc:1", "bartoc:2"],
+    prefLabel: { en: "Ambiguous" },
+    MATCHES: ["bartoc:1", "bartoc:2"],
   }
 
   // Multiple snapshots and repeated matches.
-  await writeSnapshot("42", "01-ols.json", [matched, matched])
-  await writeSnapshot("42", "02-skosmos.json", [unmatched, ambiguous])
-  await writeSnapshot("43", "01-jskos.json", [matched])
+  await writeSnapshot("42", "ols", [matched, matched])
+  await writeSnapshot("42", "skosmos", [unmatched, ambiguous])
+  await writeSnapshot("43", "jskos", [matched])
 
   const report = await generateReports({ source, destination })
 
@@ -100,12 +99,12 @@ it("generates CSV reports with correct counts and match rates", async () => {
 
 it("generates a report for a single registry", async () => {
   const record = {
-    scheme: { identifier: ["id:a"] },
-    matches: ["bartoc:1"],
+    identifier: ["id:a"],
+    MATCHES: ["bartoc:1"],
   }
 
-  await writeSnapshot("42", "01-ols.json", [record])
-  await writeSnapshot("43", "01-ols.json", [record])
+  await writeSnapshot("42", "ols", [record])
+  await writeSnapshot("43", "ols", [record])
 
   for (const selector of ["42", "http://bartoc.org/en/node/42/"]) {
     const report = await generateReports({
@@ -124,11 +123,11 @@ it("generates a report for a single registry", async () => {
 
 
 it("rejects invalid snapshots without generating reports", async () => {
-  await writeSnapshot("42", "01-ols.json", [
-    { scheme: {}, matches: [] },
+  await writeSnapshot("42", "ols", [
+    { MATCHES: [] },
   ])
 
-  await writeSnapshot("43", "01-ols.json", null)
+  await writeSnapshot("43", "ols", null)
 
   await expect(generateReports({ source, destination }))
     .rejects.toThrow("Invalid reconciled snapshot")

@@ -72,36 +72,16 @@ export function createMatcher(catalog) {
 }
 
 
-// Collect relative paths of harvested JSON snapshots.
-// Keeping paths relative allows us to mirror the directory structure
-// when writing the reconciliation results.
+// Select harvested snapshots by registry ID from their flat filenames.
 async function listSnapshots(source, selector) {
-  // Accept either a BARTOC registry ID or a full registry URI.
   const id = selector?.replace(/\/$/, "").split("/").pop()
-  const files = []
-
-  // Read Dirent objects to distinguish directories from regular files.
-  const directories = await fs.readdir(source, {
+  const entries = await fs.readdir(source, {
     withFileTypes: true,
   })
-
-  for (const directory of directories) {
-    // Skip non-directories and registries other than the selected one.
-    if (!directory.isDirectory() || (id && directory.name !== id)) {
-      continue
-    }
-
-    const names = await fs.readdir(path.join(source, directory.name))
-
-    // Collect JSON snapshots, ignoring temporary files.
-    for (const name of names) {
-      if (name.endsWith(".json")) {
-        files.push(path.join(directory.name, name))
-      }
-    }
-  }
-
-  return files
+  return entries.filter(entry =>
+    entry.isFile() && entry.name.endsWith(".json") &&
+    (!id || entry.name.startsWith(`${id}-`)),
+  ).map(entry => entry.name)
 }
 
 
@@ -141,8 +121,7 @@ export async function reconcileRegistries({
       const input = path.join(source, file)
       const snapshot = JSON.parse(await fs.readFile(input, "utf8"))
 
-      // When a full URI is provided, verify the registry identity
-      // against the snapshot metadata, not just the directory name.
+      // When a full URI is provided, also verify the snapshot metadata.
       if (selector?.includes(":") && snapshot.uri !== selector) {
         continue
       }
@@ -159,12 +138,12 @@ export async function reconcileRegistries({
       const reconciled = {
         ...snapshot,
         schemes: snapshot.schemes.map(scheme => ({
-          scheme,
-          matches: match(scheme),
+          ...scheme,
+          MATCHES: match(scheme),
         })),
       }
 
-      // Mirror the harvested directory structure.
+      // Keep the harvested filename in the flat output directory.
       const output = path.join(destination, file)
 
       // Write to a temporary file before replacing the destination.

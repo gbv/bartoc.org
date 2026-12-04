@@ -82,14 +82,11 @@ it("reconciles snapshots and continues after errors", async () => {
     schemes: [scheme, scheme],
   }
 
-  // Create two valid snapshots and one invalid snapshot.
+  // Create two valid flat snapshots and one invalid snapshot.
+  await fs.mkdir(source, { recursive: true })
   for (const id of ["42", "43", "44"]) {
-    const directory = path.join(source, id)
-
-    await fs.mkdir(directory, { recursive: true })
-
     await fs.writeFile(
-      path.join(directory, "01-ols.json"),
+      path.join(source, `${id}-ols.json`),
       JSON.stringify({
         ...snapshot,
         uri: `http://bartoc.org/en/node/${id}`,
@@ -109,7 +106,7 @@ it("reconciles snapshots and continues after errors", async () => {
     })).toEqual({ written: 1, failed: 0 })
   }
 
-  expect(await fs.readdir(destination)).toEqual(["42"])
+  expect(await fs.readdir(destination)).toEqual(["42-ols.json"])
 
   // Reconcile all snapshots, including the invalid one.
   expect(await reconcileRegistries({
@@ -118,24 +115,24 @@ it("reconciles snapshots and continues after errors", async () => {
 
   // Both valid snapshots must be written.
   expect((await fs.readdir(destination)).sort())
-    .toEqual(["42", "44"])
+    .toEqual(["42-ols.json", "44-ols.json"])
 
   // Preserve provenance and duplicate harvested records.
   const result = JSON.parse(await fs.readFile(
-    path.join(destination, "42", "01-ols.json"), "utf8",
+    path.join(destination, "42-ols.json"), "utf8",
   ))
 
   expect(result).toEqual({
     ...snapshot,
     schemes: [
-      { scheme, matches: ["bartoc:1"] },
-      { scheme, matches: ["bartoc:1"] },
+      { ...scheme, MATCHES: ["bartoc:1"] },
+      { ...scheme, MATCHES: ["bartoc:1"] },
     ],
   })
 
   // The original snapshot must remain unchanged.
   const original = JSON.parse(await fs.readFile(
-    path.join(source, "42", "01-ols.json"), "utf8",
+    path.join(source, "42-ols.json"), "utf8",
   ))
 
   expect(original).toEqual(snapshot)
