@@ -108,35 +108,29 @@ afterEach(() => {
 })
 
 describe("RegistryList", () => {
-  it("shows toggle buttons for registry functions", async () => {
+  it("shows function checkboxes with descriptions and counts", async () => {
     const wrapper = await mountList()
+    const checkboxes = wrapper.findAll(".registry-list-filters input[type='checkbox']")
 
     expect(fetch).toHaveBeenCalledWith(registriesUrl)
-    expect(wrapper.findAll("button").map(button => button.text())).toEqual([
-      "Metadata Registries 1",
-      "Terminology Services 1",
-      "Terminology Repositories 1",
+    expect(checkboxes.map(input => input.element.checked)).toEqual([true, true, true])
+    expect(wrapper.findAll(".registry-filter-option").map(label => label.text())).toEqual([
+      "Metadata Registries (1)",
+      "Terminology Services (1)",
+      "Terminology Repositories (1)",
     ])
-    expect(wrapper.findAll("button").map(button => button.attributes("title"))).toEqual([
+    expect(wrapper.findAll(".registry-filter-option").map(label => label.attributes("title"))).toEqual([
       "List and describe terminologies.",
       "Provide access to terminologies via an API.",
       "Contain full terminologies.",
     ])
-    expect(wrapper.findAll("button").map(button => button.attributes("aria-label"))).toEqual([
+    expect(checkboxes.map(input => input.attributes("aria-label"))).toEqual([
       "Metadata Registries: List and describe terminologies.",
       "Terminology Services: Provide access to terminologies via an API.",
       "Terminology Repositories: Contain full terminologies.",
     ])
-    expect(wrapper.findAll(".registry-filter-button")).toHaveLength(3)
-    expect(wrapper.findAll(".registry-filter-count").map(count => count.text())).toEqual([
-      "1",
-      "1",
-      "1",
-    ])
-
-    expect(wrapper.text()).toContain(
-      "Registries can be filtered by function.",
-    )
+    expect(wrapper.text()).toContain("Showing 3 of 3 registries")
+    expect(wrapper.text()).not.toContain("Registries can be filtered by function.")
   })
 
   it("renders the compact registry table", async () => {
@@ -174,6 +168,7 @@ describe("RegistryList", () => {
     )
     expect(wrapper.findAll(".registry-description")).toHaveLength(3)
     expect(wrapper.get("a[href='/stats/registries']").text()).toBe("Registry Statistics")
+    expect(wrapper.get("a[href='/stats/registries']").attributes("target")).toBe("_blank")
   })
 
   it("loads terminology counts for registries", async () => {
@@ -193,7 +188,7 @@ describe("RegistryList", () => {
     ).toBe(
       "0",
     )
-    expect(wrapper.find(".registry-count-loading").exists()).toBe(false)
+    expect(wrapper.find("[role='status']").exists()).toBe(false)
     expect(wrapper.findAll("tbody a[href='/stats/registries']")).toHaveLength(0)
   })
 
@@ -231,25 +226,59 @@ describe("RegistryList", () => {
     const wrapper = mount(RegistryList)
     await flushPromises()
 
-    expect(wrapper.get(".registry-count-loading").attributes("role")).toBe("status")
-    expect(wrapper.get(".registry-count-loading").attributes("aria-label")).toBe(
+    expect(wrapper.get("[role='status']").attributes("aria-label")).toBe(
       "Loading terminology count for Metadata Registry",
     )
-    expect(wrapper.get(".registry-count-loading .jskos-vue-loadingIndicator").exists()).toBe(true)
+    expect(wrapper.get("[role='status'] .jskos-vue-loadingIndicator").exists()).toBe(true)
 
     expect(fetch).toHaveBeenCalledWith(metadataCountUrl)
   })
 
-  it("filters registries by function", async () => {
+  it("filters registries by multiple selected functions", async () => {
     const wrapper = await mountList()
+    const checkboxes = wrapper.findAll(".registry-list-filters input[type='checkbox']")
 
-    await wrapper.findAll("button")[1].trigger("click")
+    await checkboxes[1].setValue(false)
 
-    const rows = wrapper.findAll("tbody tr").map(row => row.text())
+    expect(wrapper.findAll("tbody tr").map(row => row.find("td").text())).toEqual([
+      "Metadata Registry",
+      "Terminology Repository",
+    ])
+    expect(wrapper.text()).toContain("Showing 2 of 3 registries")
 
-    expect(rows.some(row => row.includes("Metadata Registry"))).toBe(true)
-    expect(rows.some(row => row.includes("Terminology Service"))).toBe(false)
-    expect(rows.some(row => row.includes("Terminology Repository"))).toBe(true)
+    await checkboxes[0].setValue(false)
+    expect(wrapper.findAll("tbody tr")).toHaveLength(1)
+    expect(wrapper.text()).toContain("Showing 1 of 3 registries")
+  })
+
+  it("searches names, abbreviations and full descriptions without case sensitivity", async () => {
+    const registries = makeRegistries()
+    registries[0].notation = ["MREG"]
+    registries[0].definition.en = [`${"Registry information. ".repeat(8)}Special keyword`]
+    const wrapper = await mountList(registries)
+    const search = wrapper.get("input[placeholder='Search registries…']")
+    const checkboxes = wrapper.findAll(".registry-list-filters input[type='checkbox']")
+    const counts = () => wrapper.findAll(".registry-filter-count").map(count => count.text())
+
+    await search.setValue("terminology service")
+    expect(wrapper.findAll("tbody tr")).toHaveLength(1)
+    expect(counts()).toEqual(["(0)", "(1)", "(0)"])
+    await checkboxes[1].setValue(false)
+    expect(counts()).toEqual(["(0)", "(1)", "(0)"])
+    expect(wrapper.text()).toContain("Showing 0 of 3 registries")
+
+    await search.setValue("mreg")
+    expect(wrapper.findAll("tbody tr")[0].text()).toContain("Metadata Registry")
+    expect(counts()).toEqual(["(1)", "(0)", "(0)"])
+    await search.setValue("SPECIAL KEYWORD")
+    expect(wrapper.findAll("tbody tr")[0].text()).toContain("Metadata Registry")
+    expect(wrapper.text()).toContain("Showing 1 of 3 registries")
+
+    await search.setValue("no match")
+    expect(counts()).toEqual(["(0)", "(0)", "(0)"])
+    expect(checkboxes.map(input => input.element.checked)).toEqual([true, false, true])
+    expect(wrapper.text()).toContain("Showing 0 of 3 registries")
+    expect(wrapper.text()).toContain("No registries found.")
   })
 
   it("shows an empty state", async () => {
