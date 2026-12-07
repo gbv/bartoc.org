@@ -173,7 +173,6 @@ describe("RegistryList", () => {
       "A terminology service provides API access to terminologies.",
     )
     expect(wrapper.findAll(".registry-description")).toHaveLength(3)
-    expect(wrapper.get("a[href='/stats/registries']").text()).toBe("Registry Statistics")
   })
 
   it("loads terminology counts for registries", async () => {

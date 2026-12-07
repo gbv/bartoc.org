@@ -4,10 +4,11 @@
     <p>
       BARTOC knows about <a href="/registries"><!--%= registryCount %--> terminology registries</a>,
       including itself.
-      <!--%= repositoryCount %--> some registries
+      <!--%= repositoryCount %--> Some registries
       also provide access to full terminologies
       either via an API (terminology <b>service</b>) or by other means
-      (terminology <b>repository</b>).<sup><a href="#poster">*</a></sup>
+      (terminology <b>repository</b>): these are
+      <a href="/stats/registries">harvested regularly</a>.
     </p>
 
     <p>
@@ -32,8 +33,6 @@
         <span class="registry-filter-count">{{ filter.items.length }}</span>
       </button>
     </div>
-
-    <p><a href="/stats/registries">Registry Statistics</a></p>
 
     <table
       v-if="filteredRegistries.length"
