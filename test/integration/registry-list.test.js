@@ -281,6 +281,51 @@ describe("RegistryList", () => {
     expect(wrapper.text()).toContain("No registries found.")
   })
 
+  it("filters by API type, including registries with no API", async () => {
+    const registries = makeRegistries()
+    registries[0].services = [{ api: "http://bartoc.org/api-type/ols", endpoint: "https://metadata.example/api" }]
+    registries[1].services.push({ api: "http://bartoc.org/api-type/skosmos", endpoint: "https://service.example/skosmos" })
+    const wrapper = await mountList(registries)
+    const api = wrapper.get("#registry-api")
+    const counts = () => wrapper.findAll(".registry-filter-count").map(count => count.text())
+
+    expect(api.findAll("option").map(option => option.text())).toEqual([
+      "All API types", "No API", "JSKOS API", "OLS API", "Skosmos API",
+    ])
+    await api.setValue("http://bartoc.org/api-type/skosmos")
+    expect(wrapper.findAll("tbody tr")[0].text()).toContain("Terminology Service")
+    expect(counts()).toEqual(["(0)", "(1)", "(0)"])
+
+    await api.setValue("http://bartoc.org/api-type/ols")
+    await wrapper.findAll(".registry-list-filters input[type='checkbox']")[0].setValue(false)
+    expect(counts()).toEqual(["(1)", "(0)", "(0)"])
+    expect(wrapper.text()).toContain("Showing 0 of 3 registries")
+
+    await api.setValue("no-api")
+    expect(wrapper.findAll("tbody tr")[0].text()).toContain("Terminology Repository")
+    await wrapper.get("#registry-search").setValue("metadata")
+    expect(counts()).toEqual(["(0)", "(0)", "(0)"])
+  })
+
+  it("clears search, API and function filters together", async () => {
+    const wrapper = await mountList()
+    const clear = () => wrapper.find(".registry-clear-filters")
+    const checkboxes = wrapper.findAll(".registry-list-filters input[type='checkbox']")
+
+    expect(clear().exists()).toBe(false)
+    await wrapper.get("#registry-search").setValue("service")
+    await wrapper.get("#registry-api").setValue("no-api")
+    await checkboxes[0].setValue(false)
+    expect(clear().exists()).toBe(true)
+
+    await clear().trigger("click")
+    expect(wrapper.get("#registry-search").element.value).toBe("")
+    expect(wrapper.get("#registry-api").element.value).toBe("")
+    expect(checkboxes.map(input => input.element.checked)).toEqual([true, true, true])
+    expect(wrapper.text()).toContain("Showing 3 of 3 registries")
+    expect(clear().exists()).toBe(false)
+  })
+
   it("shows an empty state", async () => {
     const wrapper = await mountList([])
 

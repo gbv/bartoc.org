@@ -10,16 +10,42 @@
       (terminology <b>repository</b>).<sup><a href="#poster">*</a></sup>
     </p>
 
-    <div class="registry-list-search">
+    <div class="registry-list-controls">
+      <div class="registry-list-search">
+        <label
+          for="registry-search"
+          class="cc-visually-hidden">Search registries</label>
+        <font-awesome-icon
+          icon="magnifying-glass"
+          class="registry-search-icon"
+          aria-hidden="true" />
+        <input
+          id="registry-search"
+          v-model="searchQuery"
+          type="search"
+          class="cc-form-control"
+          placeholder="Search registries…">
+      </div>
       <label
-        for="registry-search"
-        class="cc-visually-hidden">Search registries</label>
-      <input
-        id="registry-search"
-        v-model="searchQuery"
-        type="search"
-        class="cc-form-control"
-        placeholder="Search registries…">
+        for="registry-api"
+        class="cc-visually-hidden">Filter by API type</label>
+      <select
+        id="registry-api"
+        v-model="selectedApi"
+        class="cc-form-control registry-api-filter">
+        <option value="">
+          All API types
+        </option>
+        <option value="no-api">
+          No API
+        </option>
+        <option
+          v-for="api in apiTypes"
+          :key="api"
+          :value="api">
+          {{ apiTypeLabels[api] || api.split("/").pop() }}
+        </option>
+      </select>
     </div>
 
     <div
@@ -42,9 +68,18 @@
     </div>
 
     <div class="registry-list-results">
-      <span v-if="registriesLoaded">
+      <span
+        v-if="registriesLoaded"
+        class="registry-result-count">
         Showing {{ filteredRegistries.length }} of {{ registries.length }} registries
       </span>
+      <button
+        v-if="filtersChanged"
+        type="button"
+        class="registry-clear-filters"
+        @click="clearFilters">
+        Clear filters
+      </button>
       <a
         href="/stats/registries"
         target="_blank"
@@ -156,11 +191,11 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue"
 import { library } from "@fortawesome/fontawesome-svg-core"
-import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons"
+import { faArrowUpRightFromSquare, faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome"
 import { LoadingIndicator } from "jskos-vue"
 
-library.add(faArrowUpRightFromSquare)
+library.add(faArrowUpRightFromSquare, faMagnifyingGlass)
 
 // Shared table settings.
 const fullRepositoryType = "http://bartoc.org/full-repository"
@@ -182,6 +217,7 @@ const apiTypeLabels = { // TODO: use live API types vocabulary instead of hard-c
 const registries = ref([])
 const registriesLoaded = ref(false)
 const searchQuery = ref("")
+const selectedApi = ref("")
 const harvestedTotals = ref(new Map())
 const pendingTerminologyCountUris = reactive(new Set())
 const terminologyCountBatchSize = 5
@@ -347,15 +383,37 @@ const activeFilters = reactive({
   "terminology-repositories": true,
 })
 
-// Text search is independent of the selected function checkboxes.
+const apiTypes = computed(() => [...new Set(registries.value.flatMap(registry =>
+  registry.services?.map(service => service.api).filter(Boolean) || [],
+))].sort())
+
+const filtersChanged = computed(() =>
+  Boolean(searchQuery.value || selectedApi.value || Object.values(activeFilters).some(selected => !selected)),
+)
+
+function clearFilters() {
+  searchQuery.value = ""
+  selectedApi.value = ""
+  for (const id of Object.keys(activeFilters)) {
+    activeFilters[id] = true
+  }
+}
+
+// Text and API filters determine category counts before function checkboxes apply.
 const matchingRegistries = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
-  return registries.value.filter(registry => !query || [
-    ...Object.values(registry.prefLabel || {}),
-    ...(registry.notation || []),
-    ...(registry.definition?.en || []),
-    ...(registry.scopeNote?.en || []),
-  ].join(" ").toLowerCase().includes(query))
+  return registries.value.filter(registry => {
+    const matchesText = !query || [
+      ...Object.values(registry.prefLabel || {}),
+      ...(registry.notation || []),
+      ...(registry.definition?.en || []),
+      ...(registry.scopeNote?.en || []),
+    ].join(" ").toLowerCase().includes(query)
+    const matchesApi = !selectedApi.value || (selectedApi.value === "no-api"
+      ? !registry.services?.length
+      : registry.services?.some(service => service.api === selectedApi.value))
+    return matchesText && matchesApi
+  })
 })
 
 const functionFilters = computed(() => [
@@ -403,22 +461,53 @@ const filteredRegistries = computed(() =>
 </script>
 
 <style scoped>
-.registry-list-search {
-  max-width: 24rem;
+.registry-list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cc-space-sm);
   margin-bottom: var(--cc-space-md);
+}
+
+.registry-list-search {
+  position: relative;
+  flex: 2 1 20rem;
+  max-width: 24rem;
+  min-width: 0;
+}
+
+.registry-list-search .cc-form-control {
+  padding-inline-start: var(--cc-space-xl);
+}
+
+.registry-search-icon {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: var(--cc-space-sm);
+  color: var(--cc-color-muted);
+  font-size: var(--cc-font-size-sm);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.registry-api-filter {
+  flex: 1 1 14rem;
+  max-width: 16rem;
+  min-width: 0;
 }
 
 .registry-list-filters {
   display: flex;
   flex-wrap: wrap;
   gap: var(--cc-space-sm) var(--cc-space-lg);
-  margin-bottom: var(--cc-space-md);
+  margin-bottom: var(--cc-space-sm);
 }
 
 .registry-filter-option {
   display: inline-flex;
   align-items: center;
   gap: var(--cc-space-xs);
+  margin-bottom: 0;
+  font-weight: var(--cc-font-weight-light);
   cursor: pointer;
 }
 
@@ -432,6 +521,25 @@ const filteredRegistries = computed(() =>
 
 .registry-list-results a {
   margin-inline-start: auto;
+}
+
+.registry-result-count {
+  color: var(--cc-color-muted);
+  font-size: var(--cc-font-size-sm);
+}
+
+.registry-clear-filters {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cc-color-link);
+  font: inherit;
+  font-size: var(--cc-font-size-sm);
+  cursor: pointer;
+}
+
+.registry-clear-filters:hover {
+  text-decoration: underline;
 }
 
 .registry-list-table th,
@@ -462,6 +570,7 @@ const filteredRegistries = computed(() =>
 .registry-filter-count {
   color: var(--cc-color-muted);
   font-size: var(--cc-font-size-sm);
+  font-weight: var(--cc-font-weight-light);
 }
 
 .registry-list-empty {
