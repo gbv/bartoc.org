@@ -8,14 +8,15 @@
     <p>
       {{ harvestedCount }} of
       <a href="/registries">{{ summary.registryCount }} registries</a>
-      have been harvested to match terminologies with BARTOC at
+      have been harvested to match terminologies in BARTOC at
       <time
         :datetime="summary.generatedAt"
-        data-allow-mismatch="text">{{ formatTimestamp(summary.generatedAt) }}</time>.
+        data-allow-mismatch="text">{{ formatTimestamp(summary.generatedAt) }}</time>
       (<a
         href="/data/registry-reports/summary.json"
         target="_blank"
         rel="noopener noreferrer">report in JSON</a>).
+      Workflows to further synchronize these registries with BARTOC are being worked on.
     </p>
 
     <div class="registry-stats-table">
