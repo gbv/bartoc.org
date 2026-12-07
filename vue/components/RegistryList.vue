@@ -11,112 +11,202 @@
       <a href="/stats/registries">harvested regularly</a>.
     </p>
 
-    <p>
-      Registries can be filtered by function.
-    </p>
+    <div class="registry-list-controls">
+      <div class="registry-list-search">
+        <label
+          for="registry-search"
+          class="cc-visually-hidden">Search registries</label>
+        <font-awesome-icon
+          icon="magnifying-glass"
+          class="registry-search-icon"
+          aria-hidden="true" />
+        <input
+          id="registry-search"
+          v-model="searchQuery"
+          type="search"
+          class="cc-form-control"
+          placeholder="Search registries…">
+      </div>
+      <label
+        for="registry-api"
+        class="cc-visually-hidden">Filter by API type</label>
+      <select
+        id="registry-api"
+        v-model="selectedApi"
+        class="cc-form-control registry-api-filter">
+        <option value="">
+          All API types
+        </option>
+        <option value="no-api">
+          No API
+        </option>
+        <option
+          v-for="api in apiTypes"
+          :key="api"
+          :value="api">
+          {{ apiTypeLabels[api] || api.split("/").pop() }}
+        </option>
+      </select>
+    </div>
 
     <div
       class="registry-list-filters"
       role="group"
       aria-label="Filter registries by function">
-      <button
+      <label
         v-for="filter in functionFilters"
         :key="filter.id"
-        type="button"
-        class="cc-button registry-filter-button"
-        :class="activeFilters[filter.id] ? 'cc-button-primary' : 'cc-button-ghost'"
-        :title="filter.description"
-        :aria-label="`${filter.title}: ${filter.description}`"
-        :aria-pressed="activeFilters[filter.id] ? 'true' : 'false'"
-        @click="toggleFilter(filter.id)">
+        class="registry-filter-option"
+        :title="filter.description">
+        <input
+          v-model="activeFilters[filter.id]"
+          type="checkbox"
+          :aria-label="`${filter.title}: ${filter.description}`"
+          :title="filter.description">
         {{ filter.title }}
-        <span class="registry-filter-count">{{ filter.items.length }}</span>
+        <span class="registry-filter-count">({{ functionCounts[filter.id] }})</span>
+      </label>
+    </div>
+
+    <div class="registry-list-results">
+      <span
+        v-if="registriesLoaded"
+        class="registry-result-count">
+        Showing {{ filteredRegistries.length }} of {{ registries.length }} registries
+      </span>
+      <button
+        v-if="filtersChanged"
+        type="button"
+        class="registry-clear-filters"
+        @click="clearFilters">
+        Clear filters
       </button>
     </div>
 
-    <table
+    <div
       v-if="filteredRegistries.length"
-      class="cc-table cc-table--divided cc-table--hover registry-list-table">
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Function</th>
-          <th>Description</th>
-          <th class="registry-terminologies-count">
-            Terminologies in BARTOC / harvested
-          </th>
-          <th>API</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="registry in filteredRegistries"
-          :key="registry.uri">
-          <td>
-            <a :href="registryUrl(registry)">
-              {{ registryLabel(registry) }}
-            </a>
-            <a
-              v-if="registry.url"
-              :href="registry.url"
-              class="registry-homepage-link"
-              :aria-label="`${registryLabel(registry)} homepage`"
-              title="Homepage">
-              <font-awesome-icon icon="arrow-up-right-from-square" />
-            </a>
-          </td>
-
-          <td>
-            {{ functionTitle(registry) }}
-          </td>
-
-          <td class="registry-description">
-            {{ registryDescription(registry) }}
-          </td>
-
-          <td class="registry-terminologies-count">
-            <span
-              v-if="isTerminologyCountLoading(registry)"
-              class="registry-count-loading"
-              role="status"
-              :aria-label="`Loading terminology count for ${registryLabel(registry)}`">
-              <loading-indicator
-                class="registry-count-loading-indicator"
-                size="lg"
-                aria-hidden="true" />
-            </span>
-            <a
-              v-else
-              :href="terminologiesUrl(registry)"
-              :aria-label="`Show terminologies listed by ${registryLabel(registry)}`">
-              {{ terminologiesLabel(registry) }}
-            </a>
-            <span
-              v-for="(harvest, index) in harvestedTotals.get(registry.uri) || []"
-              :key="`${harvest.api}-${index}`">
-              {{ index ? ", " : " / " }}
-              <a href="/stats/registries">{{ harvest.total.toLocaleString() }}</a>
-              <span v-if="harvestedTotals.get(registry.uri).length > 1">
-                ({{ apiTypeLabels[harvest.api] || harvest.api.split("/").pop() }})
-              </span>
-            </span>
-          </td>
-
-          <td>
-            <template v-if="registry.services?.length">
+      class="registry-list-table-scroll">
+      <table class="cc-table cc-table--divided cc-table--hover registry-list-table">
+        <colgroup>
+          <col class="registry-column-name">
+          <col class="registry-column-function">
+          <col class="registry-column-count">
+          <col class="registry-column-api">
+        </colgroup>
+        <thead>
+          <tr>
+            <th
+              scope="col"
+              :aria-sort="sortColumn === 'name' ? sortDirection : undefined">
+              <button
+                type="button"
+                class="registry-sort-button"
+                @click="sortBy('name')">
+                <span>Name</span>
+                <Arrow
+                  v-if="sortColumn === 'name'"
+                  :direction="sortDirection === 'ascending' ? 'up' : 'down'"
+                  aria-hidden="true" />
+              </button>
+            </th>
+            <th scope="col">
+              Function
+            </th>
+            <th
+              scope="col"
+              class="registry-terminologies-count"
+              :aria-sort="sortColumn === 'count' ? sortDirection : undefined">
+              <button
+                type="button"
+                class="registry-sort-button"
+                aria-label="Sort by BARTOC terminology count"
+                aria-describedby="registry-count-sort-help"
+                @click="sortBy('count')">
+                <span>Terminologies in BARTOC / harvested</span>
+                <Arrow
+                  v-if="sortColumn === 'count'"
+                  :direction="sortDirection === 'ascending' ? 'up' : 'down'"
+                  aria-hidden="true" />
+              </button>
               <span
-                v-for="(api, index) in registry.services"
-                :key="`${registry.uri}-service-${index}`">
-                <br v-if="index">
-                <a :href="api.endpoint">
-                  {{ apiTypeLabels[api.api] || "API" }}
-                </a>
+                id="registry-count-sort-help"
+                class="registry-tooltip"
+                role="tooltip">Sort by the number of terminologies in BARTOC. Harvested totals are not included.</span>
+            </th>
+            <th scope="col">
+              API
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="(registry, registryIndex) in filteredRegistries"
+            :key="registry.uri">
+            <td class="registry-name-cell">
+              <a
+                class="registry-name-link"
+                :href="registryUrl(registry)"
+                :aria-describedby="registryDescription(registry) ? `registry-description-${registryIndex}` : undefined">{{ registryLabel(registry) }}</a>
+              <a
+                v-if="registry.url"
+                :href="registry.url"
+                class="registry-homepage-link"
+                :aria-label="`${registryLabel(registry)} homepage`"
+                title="Homepage"><font-awesome-icon icon="arrow-up-right-from-square" /></a>
+              <span
+                v-if="registryDescription(registry)"
+                :id="`registry-description-${registryIndex}`"
+                class="registry-tooltip"
+                role="tooltip">{{ registryDescription(registry) }}</span>
+            </td>
+
+            <td>
+              {{ functionTitle(registry) }}
+            </td>
+
+            <td class="registry-terminologies-count">
+              <span
+                v-if="pendingTerminologyCountUris.has(registry.uri)"
+                role="status"
+                :aria-label="`Loading terminology count for ${registryLabel(registry)}`">
+                <loading-indicator
+                  class="registry-count-loading-indicator"
+                  size="lg"
+                  aria-hidden="true" />
               </span>
-            </template>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+              <a
+                v-else
+                :href="terminologiesUrl(registry)"
+                :aria-label="`Show terminologies listed by ${registryLabel(registry)}`">
+                {{ terminologiesLabel(registry) }}
+              </a>
+              <span
+                v-for="(harvest, index) in harvestedTotals.get(registry.uri) || []"
+                :key="`${harvest.api}-${index}`">
+                {{ index ? ", " : " / " }}
+                <a href="/stats/registries">{{ harvest.total.toLocaleString() }}</a>
+                <span v-if="harvestedTotals.get(registry.uri).length > 1">
+                  ({{ apiTypeLabels[harvest.api] || harvest.api.split("/").pop() }})
+                </span>
+              </span>
+            </td>
+
+            <td>
+              <template v-if="registry.services?.length">
+                <span
+                  v-for="(api, index) in registry.services"
+                  :key="`${registry.uri}-service-${index}`">
+                  <br v-if="index">
+                  <a :href="api.endpoint">
+                    {{ apiTypeLabels[api.api] || "API" }}
+                  </a>
+                </span>
+              </template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
     <p
       v-if="registriesLoaded && !filteredRegistries.length"
@@ -139,15 +229,14 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue"
 import { library } from "@fortawesome/fontawesome-svg-core"
-import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons"
+import { faArrowUpRightFromSquare, faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome"
-import { LoadingIndicator } from "jskos-vue"
+import { Arrow, LoadingIndicator } from "jskos-vue"
 
-library.add(faArrowUpRightFromSquare)
+library.add(faArrowUpRightFromSquare, faMagnifyingGlass)
 
 // Shared table settings.
 const fullRepositoryType = "http://bartoc.org/full-repository"
-const descriptionLength = 100
 const apiTypeLabels = { // TODO: use live API types vocabulary instead of hard-coding here
   "http://bartoc.org/api-type/jskos": "JSKOS API",
   "http://bartoc.org/api-type/noterms": "NoTerms API",
@@ -164,9 +253,13 @@ const apiTypeLabels = { // TODO: use live API types vocabulary instead of hard-c
 
 const registries = ref([])
 const registriesLoaded = ref(false)
+const searchQuery = ref("")
+const selectedApi = ref("")
 const harvestedTotals = ref(new Map())
 const pendingTerminologyCountUris = reactive(new Set())
 const terminologyCountBatchSize = 5
+const sortColumn = ref("name")
+const sortDirection = ref("ascending")
 
 onMounted(() => {
   fetch("/api/registries?limit=1000").then(res => res.json()).then(async res => {
@@ -277,25 +370,9 @@ function terminologiesLabel(registry) {
     : "show"
 }
 
-// Check whether a registry count request is still pending.
-function isTerminologyCountLoading(registry) {
-  return pendingTerminologyCountUris.has(registry.uri)
-}
-
-// Sort registries by their display label.
-function sortByLabel(items) {
-  return [...items].sort((a, b) => registryLabel(a).localeCompare(registryLabel(b)))
-}
-
-// Registry function groups.
-// Check whether a registry stores full terminologies.
-function hasFullRepositoryType(registry) {
-  return registry.type?.includes(fullRepositoryType)
-}
-
 // Return the filter id for a registry.
 function registryFunction(registry) {
-  if (!hasFullRepositoryType(registry)) {
+  if (!registry.type?.includes(fullRepositoryType)) {
     return "metadata-registries"
   }
 
@@ -305,21 +382,11 @@ function registryFunction(registry) {
 }
 
 
-// Keep descriptions short in the table.
-// Normalize and shorten text.
-function abbreviateText(text) {
-  const normalized = text.replace(/\s+/g, " ").trim().replace(/^"|"$/g, "")
-  if (normalized.length <= descriptionLength) {
-    return normalized
-  }
-
-  return `${normalized.slice(0, descriptionLength).trim()}...`
-}
-
 // Pick the English description text.
 function registryDescription(registry) {
   const description = registry.definition?.en?.[0] || registry.scopeNote?.en?.[0] || ""
-  return description ? abbreviateText(description) : ""
+  const text = description.replace(/\s+/g, " ").trim().replace(/^["“](.*)["”]$/, "$1")
+  return text.length > 240 ? `${text.slice(0, 240).trimEnd()}…` : text
 }
 
 // Toggle state for the table filters.
@@ -329,7 +396,40 @@ const activeFilters = reactive({
   "terminology-repositories": true,
 })
 
-const functionFilters = computed(() => [
+const apiTypes = computed(() => [...new Set(registries.value.flatMap(registry =>
+  registry.services?.map(service => service.api).filter(Boolean) || [],
+))].sort())
+
+const filtersChanged = computed(() =>
+  Boolean(searchQuery.value || selectedApi.value || Object.values(activeFilters).some(selected => !selected)),
+)
+
+function clearFilters() {
+  searchQuery.value = ""
+  selectedApi.value = ""
+  for (const id of Object.keys(activeFilters)) {
+    activeFilters[id] = true
+  }
+}
+
+// Text and API filters determine category counts before function checkboxes apply.
+const matchingRegistries = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase()
+  return registries.value.filter(registry => {
+    const matchesText = !query || [
+      ...Object.values(registry.prefLabel || {}),
+      ...(registry.notation || []),
+      ...(registry.definition?.en || []),
+      ...(registry.scopeNote?.en || []),
+    ].join(" ").toLowerCase().includes(query)
+    const matchesApi = !selectedApi.value || (selectedApi.value === "no-api"
+      ? !registry.services?.length
+      : registry.services?.some(service => service.api === selectedApi.value))
+    return matchesText && matchesApi
+  })
+})
+
+const functionFilters = [
   {
     id: "metadata-registries",
     title: "Metadata Registries",
@@ -348,42 +448,127 @@ const functionFilters = computed(() => [
     label: "terminology repository",
     description: "Contain full terminologies.",
   },
-].map(filter => ({
-  ...filter,
-  items: sortByLabel(registries.value.filter(registry =>
-    registryFunction(registry) === filter.id,
-  )),
-})))
+]
 
-// Find the filter metadata for a registry.
-function functionFilter(registry) {
-  const functionId = registryFunction(registry)
-  return functionFilters.value.find(filter => filter.id === functionId)
-}
+// Count text and API matches before applying the function checkboxes.
+const functionCounts = computed(() => {
+  const counts = Object.fromEntries(functionFilters.map(filter => [filter.id, 0]))
+  for (const registry of matchingRegistries.value) {
+    counts[registryFunction(registry)]++
+  }
+  return counts
+})
 
 // Return the label shown in the Function column.
 function functionTitle(registry) {
-  return functionFilter(registry)?.label || ""
+  return functionFilters.find(filter => filter.id === registryFunction(registry))?.label || ""
 }
 
-// Toggle one table filter.
-function toggleFilter(id) {
-  activeFilters[id] = !activeFilters[id]
+function sortBy(column) {
+  sortDirection.value = sortColumn.value === column && sortDirection.value === "ascending"
+    ? "descending" : "ascending"
+  sortColumn.value = column
 }
 
-const filteredRegistries = computed(() =>
-  sortByLabel(registries.value.filter(registry =>
-    activeFilters[registryFunction(registry)],
-  )),
-)
+const filteredRegistries = computed(() => {
+  const items = matchingRegistries.value.filter(registry => activeFilters[registryFunction(registry)])
+  return [...items].sort((a, b) => {
+    const byName = registryLabel(a).localeCompare(registryLabel(b))
+    const direction = sortDirection.value === "ascending" ? 1 : -1
+    if (sortColumn.value === "name") {
+      return direction * byName
+    }
+
+    // Unknown counts stay last while requests are pending or have failed.
+    const first = Number.isInteger(a.COUNT) ? a.COUNT : null
+    const second = Number.isInteger(b.COUNT) ? b.COUNT : null
+    if (first === null) {
+      return second === null ? byName : 1
+    }
+    if (second === null) {
+      return -1
+    }
+    return direction * (first - second) || byName
+  })
+})
 </script>
 
 <style scoped>
-.registry-list-filters {
+.registry-list-controls {
   display: flex;
   flex-wrap: wrap;
   gap: var(--cc-space-sm);
-  margin-bottom: var(--cc-space-lg);
+  margin-bottom: var(--cc-space-md);
+}
+
+.registry-list-search {
+  position: relative;
+  flex: 2 1 20rem;
+  max-width: 24rem;
+  min-width: 0;
+}
+
+.registry-list-search .cc-form-control {
+  padding-inline-start: var(--cc-space-xl);
+}
+
+.registry-search-icon {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: var(--cc-space-sm);
+  color: var(--cc-color-muted);
+  font-size: var(--cc-font-size-sm);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.registry-api-filter {
+  flex: 1 1 14rem;
+  max-width: 16rem;
+  min-width: 0;
+}
+
+.registry-list-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cc-space-sm) var(--cc-space-lg);
+  margin-bottom: var(--cc-space-sm);
+}
+
+.registry-filter-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cc-space-xs);
+  margin-bottom: 0;
+  font-weight: var(--cc-font-weight-light);
+  cursor: pointer;
+}
+
+.registry-list-results {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cc-space-sm);
+  margin-bottom: var(--cc-space-sm);
+}
+
+.registry-result-count {
+  color: var(--cc-color-muted);
+  font-size: var(--cc-font-size-sm);
+}
+
+.registry-clear-filters {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cc-color-link);
+  font: inherit;
+  font-size: var(--cc-font-size-sm);
+  cursor: pointer;
+}
+
+.registry-clear-filters:hover {
+  text-decoration: underline;
 }
 
 .registry-list-table th,
@@ -391,19 +576,116 @@ const filteredRegistries = computed(() =>
   vertical-align: middle;
 }
 
+.registry-list-table {
+  table-layout: fixed;
+  min-width: 54rem;
+}
+
+.registry-column-name { width: 36%; }
+.registry-column-function { width: 17%; }
+.registry-column-count { width: 29%; }
+.registry-column-api { width: 18%; }
+
+.registry-list-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--cc-color-page);
+}
+
+.registry-name-cell {
+  position: relative;
+}
+
+.registry-sort-button {
+  --jskos-vue-arrow-color: var(--cc-color-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cc-space-xs);
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.registry-sort-button > span {
+  min-width: 0;
+}
+
+.registry-sort-button:hover {
+  text-decoration: underline;
+}
+
+.registry-sort-button:focus-visible {
+  outline: var(--cc-border-width-strong) solid var(--cc-color-primary);
+  outline-offset: var(--cc-space-xs);
+}
+
+.registry-name-link {
+  overflow-wrap: anywhere;
+}
+
+.registry-tooltip {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 2;
+  display: none;
+  width: max-content;
+  max-width: min(25rem, calc(100vw - var(--cc-space-xxl)));
+  padding: var(--cc-space-sm);
+  border: var(--cc-border-width) solid var(--cc-border-color);
+  border-radius: var(--cc-radius-sm);
+  background: var(--cc-color-surface);
+  color: var(--cc-color-text);
+  box-shadow: var(--cc-shadow-sm);
+  font-size: var(--cc-font-size-sm);
+  font-weight: var(--cc-font-weight-light);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.registry-terminologies-count .registry-tooltip {
+  right: 0;
+  left: auto;
+}
+
+.registry-name-link:hover ~ .registry-tooltip,
+.registry-name-link:focus ~ .registry-tooltip,
+.registry-sort-button:hover ~ .registry-tooltip,
+.registry-sort-button:focus ~ .registry-tooltip {
+  display: block;
+}
+
 .registry-homepage-link {
-  display: inline-block;
-  margin-left: var(--cc-space-sm);
-  font-size: 0.875em;
+  margin-inline-start: var(--cc-space-xs);
+  font-size: var(--cc-font-size-sm);
 }
 
-.registry-description {
-  max-width: 30rem;
-  color: var(--cc-color-muted);
+.registry-list-table .registry-terminologies-count {
+  text-align: center;
 }
 
-.registry-terminologies-count {
-  text-align: right;
+.registry-list-table td:last-child a {
+  white-space: nowrap;
+}
+
+@media (max-width: 64rem) {
+  .registry-list-table-scroll {
+    overflow-x: auto;
+  }
+
+  .registry-tooltip {
+    position: static;
+    width: auto;
+    max-width: none;
+    margin-top: var(--cc-space-xs);
+  }
 }
 
 .registry-count-loading-indicator {
@@ -412,18 +694,9 @@ const filteredRegistries = computed(() =>
 }
 
 .registry-filter-count {
-  display: inline-block;
-  padding: 0.25em 0.4em;
-  margin-left: 0.4rem;
-  border-radius: var(--cc-radius-sm);
-  background: var(--cc-color-surface-muted);
-  color: var(--cc-color-text);
-  font-size: 75%;
-  font-weight: var(--cc-font-weight-bold);
-  line-height: 1;
-  text-align: center;
-  vertical-align: baseline;
-  white-space: nowrap;
+  color: var(--cc-color-muted);
+  font-size: var(--cc-font-size-sm);
+  font-weight: var(--cc-font-weight-light);
 }
 
 .registry-list-empty {
