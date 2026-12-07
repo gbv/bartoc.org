@@ -174,8 +174,7 @@ describe("RegistryList", () => {
       .attributes("aria-describedby")
     expect(wrapper.get(`#${sortHelpId}`).attributes("role")).toBe("tooltip")
     expect(wrapper.get(`#${sortHelpId}`).text()).toContain("Harvested totals are not included.")
-    expect(wrapper.get("a[href='/stats/registries']").text()).toBe("Registry Statistics")
-    expect(wrapper.get("a[href='/stats/registries']").attributes("target")).toBe("_blank")
+    expect(wrapper.get("p a[href='/stats/registries']").text()).toBe("harvested regularly")
   })
 
   it("loads terminology counts for registries", async () => {

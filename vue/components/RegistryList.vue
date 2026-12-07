@@ -4,10 +4,11 @@
     <p>
       BARTOC knows about <a href="/registries"><!--%= registryCount %--> terminology registries</a>,
       including itself.
-      <!--%= repositoryCount %--> some registries
+      <!--%= repositoryCount %--> Some registries
       also provide access to full terminologies
       either via an API (terminology <b>service</b>) or by other means
-      (terminology <b>repository</b>).<sup><a href="#poster">*</a></sup>
+      (terminology <b>repository</b>): these are
+      <a href="/stats/registries">harvested regularly</a>.
     </p>
 
     <div class="registry-list-controls">
@@ -80,11 +81,6 @@
         @click="clearFilters">
         Clear filters
       </button>
-      <a
-        href="/stats/registries"
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Registry Statistics (opens in a new tab)">Registry Statistics</a>
     </div>
 
     <div
@@ -556,10 +552,6 @@ const filteredRegistries = computed(() => {
   margin-bottom: var(--cc-space-sm);
 }
 
-.registry-list-results a {
-  margin-inline-start: auto;
-}
-
 .registry-result-count {
   color: var(--cc-color-muted);
   font-size: var(--cc-font-size-sm);
@@ -589,8 +581,8 @@ const filteredRegistries = computed(() => {
   min-width: 54rem;
 }
 
-.registry-column-name { width: 35%; }
-.registry-column-function { width: 18%; }
+.registry-column-name { width: 36%; }
+.registry-column-function { width: 17%; }
 .registry-column-count { width: 29%; }
 .registry-column-api { width: 18%; }
 
@@ -676,7 +668,7 @@ const filteredRegistries = computed(() => {
 }
 
 .registry-list-table .registry-terminologies-count {
-  text-align: right;
+  text-align: center;
 }
 
 .registry-list-table td:last-child a {
