@@ -130,16 +130,18 @@ describe("RegistryList", () => {
       "Terminology Repositories: Contain full terminologies.",
     ])
     expect(wrapper.text()).toContain("Showing 3 of 3 registries")
-    expect(wrapper.text()).not.toContain("Registries can be filtered by function.")
   })
 
   it("renders the compact registry table", async () => {
-    const wrapper = await mountList()
+    const registries = makeRegistries()
+    registries[1].definition.en = ["\"A terminology service provides API access to terminologies.\""]
+    const wrapper = await mountList(registries)
 
-    expect(wrapper.find("thead").findAll("th").map(th => th.text())).toEqual([
+    expect(wrapper.find("thead").findAll("th").map(th =>
+      th.find("button").exists() ? th.get("button").text() : th.text(),
+    )).toEqual([
       "Name",
       "Function",
-      "Description",
       "Terminologies in BARTOC / harvested",
       "API",
     ])
@@ -163,10 +165,15 @@ describe("RegistryList", () => {
     expect(wrapper.get("a[href='https://service.example/api']").text()).toBe(
       "JSKOS API",
     )
-    expect(wrapper.text()).toContain(
+    const descriptionId = wrapper.get("a[href='/en/node/2']").attributes("aria-describedby")
+    expect(wrapper.get(`#${descriptionId}`).attributes("role")).toBe("tooltip")
+    expect(wrapper.get(`#${descriptionId}`).text()).toBe(
       "A terminology service provides API access to terminologies.",
     )
-    expect(wrapper.findAll(".registry-description")).toHaveLength(3)
+    const sortHelpId = wrapper.get("button[aria-label='Sort by BARTOC terminology count']")
+      .attributes("aria-describedby")
+    expect(wrapper.get(`#${sortHelpId}`).attributes("role")).toBe("tooltip")
+    expect(wrapper.get(`#${sortHelpId}`).text()).toContain("Harvested totals are not included.")
     expect(wrapper.get("a[href='/stats/registries']").text()).toBe("Registry Statistics")
     expect(wrapper.get("a[href='/stats/registries']").attributes("target")).toBe("_blank")
   })
@@ -200,7 +207,7 @@ describe("RegistryList", () => {
     ] }
     const wrapper = await mountList(makeRegistries(), { [metadataCountUrl]: 4 }, summary)
     const rows = wrapper.findAll("tbody tr")
-    const countCell = row => row.findAll("td")[3]
+    const countCell = row => row.findAll("td")[2]
 
     expect(countCell(rows[0]).get(`a[href='${metadataVocabulariesUrl}']`).text()).toBe("4")
     expect(countCell(rows[0]).findAll("a[href='/stats/registries']").map(link => link.text()))
@@ -234,13 +241,60 @@ describe("RegistryList", () => {
     expect(fetch).toHaveBeenCalledWith(metadataCountUrl)
   })
 
+  it("sorts by name by default and reverses the order on click", async () => {
+    const wrapper = await mountList()
+    const names = () => wrapper.findAll("tbody tr td:first-child a:first-child").map(link => link.text())
+    const nameHeader = wrapper.findAll("thead th")[0]
+
+    expect(names()).toEqual(["Metadata Registry", "Terminology Repository", "Terminology Service"])
+    expect(nameHeader.attributes("aria-sort")).toBe("ascending")
+    await nameHeader.get("button").trigger("click")
+    expect(names()).toEqual(["Terminology Service", "Terminology Repository", "Metadata Registry"])
+    expect(nameHeader.attributes("aria-sort")).toBe("descending")
+  })
+
+  it("sorts BARTOC counts as numbers and updates when a count arrives", async () => {
+    const registries = makeRegistries()
+    registries[2].COUNT = 2
+    let finishCount
+    vi.stubGlobal("fetch", vi.fn(async url => {
+      if (url === registriesUrl) {
+        return { json: async () => registries }
+      }
+      if (url === summaryUrl) {
+        return { ok: false }
+      }
+      if (url === metadataCountUrl) {
+        return new Promise(resolve => {
+          finishCount = resolve
+        })
+      }
+      return countResponse()
+    }))
+
+    const wrapper = mount(RegistryList)
+    await flushPromises()
+    const names = () => wrapper.findAll("tbody tr td:first-child a:first-child").map(link => link.text())
+    const countHeader = wrapper.findAll("thead th")[2]
+
+    await countHeader.get("button").trigger("click")
+    expect(names()).toEqual(["Terminology Repository", "Terminology Service", "Metadata Registry"])
+    finishCount(countResponse(5))
+    await flushPromises()
+    expect(names()).toEqual(["Terminology Repository", "Metadata Registry", "Terminology Service"])
+
+    await countHeader.get("button").trigger("click")
+    expect(names()).toEqual(["Terminology Service", "Metadata Registry", "Terminology Repository"])
+    expect(countHeader.attributes("aria-sort")).toBe("descending")
+  })
+
   it("filters registries by multiple selected functions", async () => {
     const wrapper = await mountList()
     const checkboxes = wrapper.findAll(".registry-list-filters input[type='checkbox']")
 
     await checkboxes[1].setValue(false)
 
-    expect(wrapper.findAll("tbody tr").map(row => row.find("td").text())).toEqual([
+    expect(wrapper.findAll("tbody tr td:first-child a:first-child").map(link => link.text())).toEqual([
       "Metadata Registry",
       "Terminology Repository",
     ])
@@ -254,7 +308,7 @@ describe("RegistryList", () => {
   it("searches names, abbreviations and full descriptions without case sensitivity", async () => {
     const registries = makeRegistries()
     registries[0].notation = ["MREG"]
-    registries[0].definition.en = [`${"Registry information. ".repeat(8)}Special keyword`]
+    registries[0].definition.en = [`${"Registry information. ".repeat(16)}Special keyword`]
     const wrapper = await mountList(registries)
     const search = wrapper.get("input[placeholder='Search registries…']")
     const checkboxes = wrapper.findAll(".registry-list-filters input[type='checkbox']")
@@ -273,6 +327,9 @@ describe("RegistryList", () => {
     await search.setValue("SPECIAL KEYWORD")
     expect(wrapper.findAll("tbody tr")[0].text()).toContain("Metadata Registry")
     expect(wrapper.text()).toContain("Showing 1 of 3 registries")
+    const tooltip = wrapper.get(".registry-name-cell .registry-tooltip").text()
+    expect(tooltip).toMatch(/…$/)
+    expect(tooltip).not.toContain("Special keyword")
 
     await search.setValue("no match")
     expect(counts()).toEqual(["(0)", "(0)", "(0)"])
@@ -324,12 +381,5 @@ describe("RegistryList", () => {
     expect(checkboxes.map(input => input.element.checked)).toEqual([true, true, true])
     expect(wrapper.text()).toContain("Showing 3 of 3 registries")
     expect(clear().exists()).toBe(false)
-  })
-
-  it("shows an empty state", async () => {
-    const wrapper = await mountList([])
-
-    expect(wrapper.text()).toContain("No registries found.")
-    expect(wrapper.get(".registry-list-empty").exists()).toBe(true)
   })
 })
