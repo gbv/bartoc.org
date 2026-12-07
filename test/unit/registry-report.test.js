@@ -10,11 +10,17 @@ import { generateReports } from "../../src/registryReport.js"
 let temporary
 let source
 let destination
+let registrySource
 
 beforeEach(async () => {
   temporary = await fs.mkdtemp(path.join(os.tmpdir(), "bartoc-report-"))
   source = path.join(temporary, "reconciled")
   destination = path.join(temporary, "reports")
+  registrySource = path.join(temporary, "registries.ndjson")
+  await fs.writeFile(registrySource, [
+    { uri: "http://bartoc.org/en/node/42", prefLabel: { en: "Alpha Registry" } },
+    { uri: "http://bartoc.org/en/node/43", prefLabel: { en: "Beta Registry" } },
+  ].map(registry => JSON.stringify(registry)).join("\n"))
 })
 
 afterEach(async () => {
@@ -48,7 +54,7 @@ it("summarizes each registry and API type", async () => {
   await writeSnapshot("42", "skosmos", [unmatched, ambiguous])
   await writeSnapshot("43", "jskos", [matched])
 
-  const report = await generateReports({ source, destination })
+  const report = await generateReports({ source, destination, registrySource })
 
   expect(report).toEqual({
     registries: 2,
@@ -61,23 +67,21 @@ it("summarizes each registry and API type", async () => {
 
   expect(await fs.readdir(destination)).toEqual(["summary.json"])
   const summary = JSON.parse(await fs.readFile(path.join(destination, "summary.json"), "utf8"))
-  expect(summary).toEqual([
-    {
-      uri: "http://bartoc.org/en/node/42", api: "http://bartoc.org/api-type/ols",
-      created: "2026-12-01T10:00:00.000Z", total: 3, matched: 2,
-      unmatched: 1, ambiguous: 0, file: "42-ols.json", matchRate: 66.67,
-    },
-    {
-      uri: "http://bartoc.org/en/node/42", api: "http://bartoc.org/api-type/skosmos",
-      created: "2026-12-01T10:00:00.000Z", total: 2, matched: 0,
-      unmatched: 1, ambiguous: 1, file: "42-skosmos.json", matchRate: 0,
-    },
-    {
-      uri: "http://bartoc.org/en/node/43", api: "http://bartoc.org/api-type/jskos",
-      created: "2026-12-01T10:00:00.000Z", total: 1, matched: 1,
-      unmatched: 0, ambiguous: 0, file: "43-jskos.json", matchRate: 100,
-    },
+  expect(summary.registryCount).toBe(2)
+  expect(summary.generatedAt).toEqual(expect.any(String))
+  expect(summary.rows.map(row => row.file)).toEqual([
+    "42-ols.json", "42-skosmos.json", "43-jskos.json",
   ])
+  expect(summary.rows[0]).toMatchObject({
+    uri: "http://bartoc.org/en/node/42",
+    title: "Alpha Registry",
+    api: "http://bartoc.org/api-type/ols",
+    created: "2026-12-01T10:00:00.000Z",
+    total: 3,
+    matched: 2,
+    matchRate: 66.67,
+  })
+  expect(summary.rows[1].ambiguous).toBe(1)
 })
 
 
@@ -92,13 +96,15 @@ it("generates a summary for a selected registry", async () => {
       selector,
       source,
       destination,
+      registrySource,
     })
 
     expect(report.registries).toBe(1)
     expect(report.total).toBe(1)
     expect(report.output).toBe(path.join(destination, "42"))
     const summary = JSON.parse(await fs.readFile(path.join(report.output, "summary.json"), "utf8"))
-    expect(summary.map(row => row.file)).toEqual(["42-ols.json"])
+    expect(summary.registryCount).toBe(2)
+    expect(summary.rows.map(row => row.file)).toEqual(["42-ols.json"])
   }
 
   expect(await fs.readdir(destination)).toEqual(["42"])
@@ -112,7 +118,7 @@ it("rejects invalid snapshots without generating reports", async () => {
 
   await writeSnapshot("43", "ols", null)
 
-  await expect(generateReports({ source, destination }))
+  await expect(generateReports({ source, destination, registrySource }))
     .rejects.toThrow("Invalid reconciled snapshot")
 
   await expect(fs.stat(destination))

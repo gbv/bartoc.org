@@ -207,7 +207,7 @@ node bin/registry-report.js
 
 Harvested snapshots are stored in `data/harvested/<registryId>-<apiType>.json`, with the registry URI, service, harvest date and schemes. Reconciliation matches exact URIs and identifiers, adds `MATCHES` to each scheme and writes the same filenames under `data/reconciled`.
 
-`data/registry-reports/summary.json` contains one entry per registry and API type, with counts, match rate and the reconciled snapshot filename. Each script accepts an optional registry ID or URI; harvesting also accepts a local JSON file containing one JSKOS Registry object, for example `node bin/registry-harvest.js registry.json`.
+`data/registry-reports/summary.json` records when the report was generated, the registry count from `data/registries.ndjson`, and one row per registry and API type with its title, counts, match rate and reconciled snapshot filename. Each script accepts an optional registry ID or URI; harvesting also accepts a local JSON file containing one JSKOS Registry object, for example `node bin/registry-harvest.js registry.json`.
 
 
 ## Quality API

@@ -25,6 +25,7 @@ describe("StatsPage", () => {
     expect(wrapper.get("a[href='/vocabularies']").text()).toBe("2345 terminologies and terminology editions")
     expect(wrapper.get("a[href='/data/reports/growth.csv']").exists()).toBe(true)
     expect(wrapper.get("a[href='/data/reports/stats.json']").exists()).toBe(true)
+    expect(wrapper.get("a[href='/stats/registries']").text()).toBe("Registry Statistics")
     expect(wrapper.text()).toContain("Missing abstract (42 warnings)")
     expect(wrapper.text()).toContain("Full report (3 records with findings)")
     expect(wrapper.get("h5 a").attributes("href")).toBe("/vocabularies/?filter=error%3Ano-abstract")

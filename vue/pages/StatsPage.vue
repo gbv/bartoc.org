@@ -27,6 +27,7 @@
           repositories or services
         </a>
         with full access to terminology content.
+        See <a href="/stats/registries">Registry Statistics</a> for harvesting results.
       </p>
     </section>
 

@@ -6,6 +6,7 @@ import RegistryList from "../../vue/components/RegistryList.vue"
 const catalogType = "http://www.w3.org/ns/dcat#Catalog"
 const fullRepositoryType = "http://bartoc.org/full-repository"
 const registriesUrl = "/api/registries?limit=1000"
+const summaryUrl = "/data/registry-reports/summary.json"
 
 const metadataRegistryUri = "http://bartoc.org/en/node/1"
 const terminologyServiceUri = "http://bartoc.org/en/node/2"
@@ -82,12 +83,16 @@ function countResponse(count) {
   }
 }
 
-async function mountList(registries = makeRegistries(), counts = {}) {
+async function mountList(registries = makeRegistries(), counts = {}, summary = null) {
   vi.stubGlobal("fetch", vi.fn(async url => {
     if (url === registriesUrl) {
       return {
         json: async () => registries,
       }
+    }
+
+    if (url === summaryUrl) {
+      return { ok: Boolean(summary), json: async () => summary }
     }
 
     return countResponse(counts[url])
@@ -141,7 +146,7 @@ describe("RegistryList", () => {
       "Name",
       "Function",
       "Description",
-      "Terminologies in BARTOC",
+      "Terminologies in BARTOC / harvested",
       "API",
     ])
 
@@ -168,6 +173,7 @@ describe("RegistryList", () => {
       "A terminology service provides API access to terminologies.",
     )
     expect(wrapper.findAll(".registry-description")).toHaveLength(3)
+    expect(wrapper.get("a[href='/stats/registries']").text()).toBe("Registry Statistics")
   })
 
   it("loads terminology counts for registries", async () => {
@@ -188,6 +194,25 @@ describe("RegistryList", () => {
       "0",
     )
     expect(wrapper.find(".registry-count-loading").exists()).toBe(false)
+    expect(wrapper.findAll("tbody a[href='/stats/registries']")).toHaveLength(0)
+  })
+
+  it("keeps harvested totals separate by registry URI and API type", async () => {
+    const summary = { rows: [
+      { uri: metadataRegistryUri, api: "http://bartoc.org/api-type/ols", total: 9 },
+      { uri: metadataRegistryUri, api: "http://bartoc.org/api-type/skosmos", total: 14 },
+      { uri: terminologyServiceUri, api: "http://bartoc.org/api-type/jskos", total: 517 },
+    ] }
+    const wrapper = await mountList(makeRegistries(), { [metadataCountUrl]: 4 }, summary)
+    const rows = wrapper.findAll("tbody tr")
+    const countCell = row => row.findAll("td")[3]
+
+    expect(countCell(rows[0]).get(`a[href='${metadataVocabulariesUrl}']`).text()).toBe("4")
+    expect(countCell(rows[0]).findAll("a[href='/stats/registries']").map(link => link.text()))
+      .toEqual(["9", "14"])
+    expect(countCell(rows[1]).find("a[href='/stats/registries']").exists()).toBe(false)
+    expect(countCell(rows[2]).findAll("a[href='/stats/registries']").map(link => link.text()))
+      .toEqual(["517"])
   })
 
   it("shows a loading indicator while terminology counts load", async () => {

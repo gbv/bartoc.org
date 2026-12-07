@@ -10,6 +10,7 @@ export const pageFiles = {
   home: "HomePage.vue",
   missingSearch: "MissingSearchPage.vue",
   registries: "RegistriesPage.vue",
+  registryStats: "RegistryStatsPage.vue",
   registry: "ItemPage.vue",
   software: "SoftwarePage.vue",
   sparql: "SparqlPage.vue",

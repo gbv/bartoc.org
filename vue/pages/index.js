@@ -9,6 +9,7 @@ import HomePage from "./HomePage.vue"
 import ItemPage from "./ItemPage.vue"
 import MissingSearchPage from "./MissingSearchPage.vue"
 import RegistriesPage from "./RegistriesPage.vue"
+import RegistryStatsPage from "./RegistryStatsPage.vue"
 import SoftwarePage from "./SoftwarePage.vue"
 import SparqlPage from "./SparqlPage.vue"
 import StatsPage from "./StatsPage.vue"
@@ -26,6 +27,7 @@ export const pages = {
   home: HomePage,
   missingSearch: MissingSearchPage,
   registries: RegistriesPage,
+  registryStats: RegistryStatsPage,
   registry: ItemPage,
   software: SoftwarePage,
   stats: StatsPage,

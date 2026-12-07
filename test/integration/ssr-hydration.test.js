@@ -104,6 +104,21 @@ describe("Vue SSR hydration", () => {
       },
     },
     { page: "about", pageProps: {} },
+    {
+      page: "registryStats",
+      pageProps: {
+        summary: {
+          generatedAt: "2026-12-02T10:00:00.000Z",
+          registryCount: 1,
+          rows: [{
+            uri: "http://bartoc.org/en/node/42", title: "Example Registry",
+            api: "http://bartoc.org/api-type/jskos", total: 9, matched: 1,
+            ambiguous: 0, matchRate: 11.11, file: "42-jskos.json",
+            created: "2026-12-01T10:00:00.000Z",
+          }],
+        },
+      },
+    },
     { page: "contact", pageProps: {} },
     { page: "software", pageProps: {} },
     { page: "download", pageProps: {} },

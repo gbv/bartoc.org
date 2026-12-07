@@ -15,6 +15,7 @@ import {
 } from "./src/editions.js"
 import { CONCEPT_SCHEME_TYPE, kosTypeUris } from "./src/terminology.js"
 import { createServer as createHttpServer } from "node:http"
+import { readFile } from "node:fs/promises"
 import portfinder from "portfinder"
 import { getConceptsInBatches } from "./src/backend.js"
 import { ReportsDirectory } from "./src/dvrf.js"
@@ -31,6 +32,9 @@ import express from "express"
 const app = express()
 const httpServer = createHttpServer(app)
 app.set("json spaces", 2)
+
+// Vite serves project files in development; keep raw harvests private.
+app.use("/data/harvested/", (_req, res) => res.sendStatus(404))
 
 let vueRenderer
 if (config.env === "development") {
@@ -56,6 +60,8 @@ if (config.env === "development") {
 app.use(express.static("static"))
 app.use("/data/dumps/", express.static("data/dumps"))
 app.use("/data/reports/", express.static("data/reports"))
+app.use("/data/registry-reports/", express.static("data/registry-reports"))
+app.use("/data/reconciled/", express.static("data/reconciled"))
 app.use("/dist/", express.static("dist"))
 app.use(
   "/vendor/gbv-login-client-vue/",
@@ -469,6 +475,27 @@ app.get("/stats", async (req, res, next) => {
     .catch(e => {
       next(e)
     })
+})
+
+app.get("/stats/registries", async (req, res, next) => {
+  let summary = null
+
+  try {
+    summary = JSON.parse(await readFile(`${__dirname}data/registry-reports/summary.json`, "utf8"))
+    if (!Array.isArray(summary?.rows) || !Number.isInteger(summary.registryCount)) {
+      throw new Error("Invalid registry summary")
+    }
+  } catch (error) {
+    if (error.code !== "ENOENT") {
+      return next(error)
+    }
+  }
+
+  return sendVuePage(req, res, {
+    title: "Registry Statistics",
+    vuePage: "registryStats",
+    vuePageProps: { summary },
+  }).catch(next)
 })
 
 // Serve an individual concept with given prefix

@@ -6,6 +6,7 @@ export async function generateReports({
   selector,
   source = path.resolve("data/reconciled"),
   destination = path.resolve("data/registry-reports"),
+  registrySource = path.resolve("data/registries.ndjson"),
 } = {}) {
   // An ID selects flat snapshot filenames; a full URI also checks their metadata.
   const selected = selector?.replace(/\/$/, "")
@@ -15,7 +16,13 @@ export async function generateReports({
     fs.glob("*.json", { cwd: source }),
   )
 
-  const summary = []
+  const registries = (await fs.readFile(registrySource, "utf8"))
+    .split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line))
+  if (!registries.length) {
+    throw new Error("No registry records found")
+  }
+  const byUri = new Map(registries.map(registry => [registry.uri, registry]))
+  const rows = []
   const totals = { total: 0, matched: 0, unmatched: 0, ambiguous: 0 }
 
   for (const file of files.sort()) {
@@ -36,8 +43,12 @@ export async function generateReports({
       throw new Error(`Invalid reconciled snapshot: ${file}`)
     }
 
+    const registry = byUri.get(snapshot.uri)
     const counts = {
       uri: snapshot.uri,
+      title: registry?.prefLabel?.en ||
+        Object.values(registry?.prefLabel || {}).find(Boolean) ||
+        registry?.notation?.[0] || snapshot.uri,
       api: snapshot.services[0].api,
       created: snapshot.created,
       total: snapshot.schemes.length,
@@ -63,12 +74,19 @@ export async function generateReports({
     counts.matchRate = counts.total
       ? Number((counts.matched / counts.total * 100).toFixed(2))
       : null
-    summary.push(counts)
+    rows.push(counts)
   }
 
   // A missing or misspelled selector should not create an empty report.
-  if (!summary.length) {
+  if (!rows.length) {
     throw new Error("No reconciled snapshots found")
+  }
+
+  rows.sort((a, b) => a.title.localeCompare(b.title, "en") || a.api.localeCompare(b.api))
+  const summary = {
+    generatedAt: new Date().toISOString(),
+    registryCount: registries.length,
+    rows,
   }
 
   // A selected registry gets its own summary, leaving the global one intact.
@@ -78,7 +96,7 @@ export async function generateReports({
   await fs.writeFile(path.join(output, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`)
 
   return {
-    registries: new Set(summary.map(row => row.uri)).size,
+    registries: new Set(rows.map(row => row.uri)).size,
     ...totals,
     output,
   }

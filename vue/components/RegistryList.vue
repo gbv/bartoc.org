@@ -33,16 +33,18 @@
       </button>
     </div>
 
+    <p><a href="/stats/registries">Registry Statistics</a></p>
+
     <table
       v-if="filteredRegistries.length"
-      class="cc-table cc-table--hover registry-list-table">
+      class="cc-table cc-table--divided cc-table--hover registry-list-table">
       <thead>
         <tr>
           <th>Name</th>
           <th>Function</th>
           <th>Description</th>
           <th class="registry-terminologies-count">
-            Terminologies in BARTOC
+            Terminologies in BARTOC / harvested
           </th>
           <th>API</th>
         </tr>
@@ -90,6 +92,15 @@
               :aria-label="`Show terminologies listed by ${registryLabel(registry)}`">
               {{ terminologiesLabel(registry) }}
             </a>
+            <span
+              v-for="(harvest, index) in harvestedTotals.get(registry.uri) || []"
+              :key="`${harvest.api}-${index}`">
+              {{ index ? ", " : " / " }}
+              <a href="/stats/registries">{{ harvest.total.toLocaleString() }}</a>
+              <span v-if="harvestedTotals.get(registry.uri).length > 1">
+                ({{ apiTypeLabels[harvest.api] || harvest.api.split("/").pop() }})
+              </span>
+            </span>
           </td>
 
           <td>
@@ -154,6 +165,7 @@ const apiTypeLabels = { // TODO: use live API types vocabulary instead of hard-c
 
 const registries = ref([])
 const registriesLoaded = ref(false)
+const harvestedTotals = ref(new Map())
 const pendingTerminologyCountUris = reactive(new Set())
 const terminologyCountBatchSize = 5
 
@@ -163,7 +175,37 @@ onMounted(() => {
     registriesLoaded.value = true
     await loadTerminologyCounts()
   })
+  loadHarvestedTotals()
 })
+
+// The summary has one total per registry and API type; keep separate services separate.
+async function loadHarvestedTotals() {
+  try {
+    const response = await fetch("/data/registry-reports/summary.json")
+    if (!response.ok) {
+      return
+    }
+
+    const { rows } = await response.json()
+    if (!Array.isArray(rows)) {
+      return
+    }
+
+    const totals = new Map()
+    for (const { uri, api, total } of rows) {
+      if (typeof uri !== "string" || typeof api !== "string" || !Number.isInteger(total)) {
+        continue
+      }
+      if (!totals.has(uri)) {
+        totals.set(uri, [])
+      }
+      totals.get(uri).push({ api, total })
+    }
+    harvestedTotals.value = totals
+  } catch {
+    // Keep the existing BARTOC counts if the report is unavailable.
+  }
+}
 
 // Show the registry list first. Then load terminology counts in small batches.
 async function loadTerminologyCounts() {
@@ -362,7 +404,7 @@ const filteredRegistries = computed(() =>
 }
 
 .registry-terminologies-count {
-  text-align: center;
+  text-align: right;
 }
 
 .registry-count-loading-indicator {
