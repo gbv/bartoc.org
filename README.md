@@ -133,9 +133,12 @@ defaults to `[]`. For example:
 }
 ```
 
-`/collections` currently provides source selection only; it does not fetch external
-collections yet. The `endpoint` query parameter selects a configured source by
-its `endpoint`, `accessURL` or `download` URL. Unknown URLs are ignored.
+`/collections` loads collections from configured services in the browser using
+Cocoda SDK. SSR does not request external data. The `endpoint` query parameter
+selects a configured source by its `endpoint`, `accessURL` or `download` URL.
+Unknown URLs are ignored; sources without collection support show an error.
+In development only, TS4NFDI uses a temporary request workaround for
+[cocoda-sdk#112](https://github.com/gbv/cocoda-sdk/issues/112).
 
 ### jskos-server
 

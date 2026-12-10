@@ -1,13 +1,27 @@
 // @vitest-environment jsdom
-import { mount } from "@vue/test-utils"
-import { afterEach, expect, it, vi } from "vitest"
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { renderToString } from "vue/server-renderer"
+import { createSSRApp } from "vue"
+import { cdk } from "cocoda-sdk"
 import CollectionsPage from "../../vue/pages/CollectionsPage.vue"
+import { collectionRegistries } from "../fixtures/collections.js"
+
+vi.mock("cocoda-sdk", () => ({ cdk: { initializeRegistry: vi.fn() }, addAllProviders: vi.fn() }))
 
 const sources = [
   { prefLabel: { en: "Example service" }, api: "http://bartoc.org/api-type/mod", endpoint: "https://example.org/collections/" },
+  { prefLabel: { en: "Another service" }, api: "http://bartoc.org/api-type/mod", endpoint: "https://other.example/collections/" },
   { prefLabel: { en: "Published collections" }, accessURL: "https://example.org/collections.json" },
   { download: "https://example.org/download.json" },
 ]
+
+let provider
+enableAutoUnmount(afterEach)
+beforeEach(() => {
+  provider = { init: vi.fn().mockResolvedValue(), has: { registries: true }, getRegistries: vi.fn().mockResolvedValue(collectionRegistries) }
+  cdk.initializeRegistry.mockReset().mockReturnValue(provider)
+})
 
 afterEach(() => {
   window.history.replaceState(null, "", "/")
@@ -39,24 +53,107 @@ it.each(["", "https://unconfigured.example/collections/"])(
   endpoint => {
     const wrapper = mount(CollectionsPage, { props: { sources, endpoint } })
     expect(wrapper.get("select").element.value).toBe("-1")
+    expect(cdk.initializeRegistry).not.toHaveBeenCalled()
   },
 )
 
-it("updates the source URL without fetching data or dropping other URL parameters", async () => {
-  const fetch = vi.fn()
-  vi.stubGlobal("fetch", fetch)
+it("updates the source and loads its collections without dropping other URL parameters", async () => {
   window.history.replaceState(null, "", "/collections?other=value#sources")
   const wrapper = mount(CollectionsPage, { props: { sources } })
 
   await wrapper.get("select").setValue("1")
   const url = new URL(window.location.href)
-  expect(url.searchParams.get("endpoint")).toBe(sources[1].accessURL)
+  expect(url.searchParams.get("endpoint")).toBe(sources[1].endpoint)
   expect(url.searchParams.get("other")).toBe("value")
   expect(url.hash).toBe("#sources")
+  await flushPromises()
+  expect(cdk.initializeRegistry).toHaveBeenLastCalledWith(sources[1])
+  expect(wrapper.findAll("tbody tr")).toHaveLength(4)
 
   await wrapper.get("select").setValue("0")
   expect(new URL(window.location.href).searchParams.get("endpoint")).toBe(sources[0].endpoint)
   await wrapper.get("select").setValue("-1")
   expect(new URL(window.location.href).searchParams.has("endpoint")).toBe(false)
-  expect(fetch).not.toHaveBeenCalled()
+  expect(wrapper.find("table").exists()).toBe(false)
+})
+
+it("loads the configured URL source after mounting, keeping SSR independent of requests", async () => {
+  const props = { sources, endpoint: sources[0].endpoint }
+  const html = await renderToString(createSSRApp(CollectionsPage, props))
+  expect(cdk.initializeRegistry).not.toHaveBeenCalled()
+  const icon = new DOMParser().parseFromString(html, "text/html").querySelector(".collection-search-icon")
+  expect(icon.style.width).toBe("var(--cc-font-size-sm)")
+  expect(icon.style.height).toBe("var(--cc-font-size-sm)")
+
+  let resolve
+  provider.getRegistries.mockReturnValue(new Promise(done => {
+    resolve = done
+  }))
+  const wrapper = mount(CollectionsPage, { props })
+  await flushPromises()
+  expect(wrapper.text()).toContain("Loading collections…")
+  const loader = wrapper.get(".collections-loading-indicator")
+  expect(loader.element.style.width).toBe("var(--cc-space-xxl)")
+  expect(loader.element.style.borderWidth).toBe("var(--cc-space-xs)")
+  expect(wrapper.get("input[type='search']").element.disabled).toBe(true)
+  expect(cdk.initializeRegistry).toHaveBeenCalledWith(sources[0])
+  resolve(collectionRegistries)
+  await flushPromises()
+  expect(wrapper.findAll("tbody tr")).toHaveLength(4)
+  expect(wrapper.text()).not.toContain("Loading collections…")
+  expect(wrapper.get("input[type='search']").element.disabled).toBe(false)
+})
+
+it("clears old results while loading another source, then shows an empty result", async () => {
+  const wrapper = mount(CollectionsPage, { props: { sources, endpoint: sources[0].endpoint } })
+  await flushPromises()
+  expect(wrapper.findAll("tbody tr")).toHaveLength(4)
+  let resolve
+  provider.getRegistries.mockReturnValue(new Promise(done => {
+    resolve = done
+  }))
+  await wrapper.get("select").setValue("1")
+  expect(wrapper.find("table").exists()).toBe(false)
+  expect(wrapper.text()).toContain("Loading collections…")
+  await flushPromises()
+  resolve([])
+  await flushPromises()
+  expect(wrapper.text()).toContain("No collections found.")
+  expect(wrapper.find("[role='alert']").exists()).toBe(false)
+})
+
+it("shows retrieval failures and unsupported sources without treating them as empty results", async () => {
+  provider.getRegistries.mockRejectedValue(new Error("Service unavailable"))
+  const wrapper = mount(CollectionsPage, { props: { sources, endpoint: sources[0].endpoint } })
+  await flushPromises()
+  expect(wrapper.get("[role='alert']").text()).toContain("Service unavailable")
+  expect(wrapper.text()).not.toContain("No collections found.")
+  provider.has.registries = false
+  await wrapper.get("select").setValue("1")
+  await flushPromises()
+  expect(wrapper.get("[role='alert']").text()).toContain("does not support loading collections")
+  expect(provider.getRegistries).toHaveBeenCalledTimes(1)
+})
+
+it.each(["success", "failure"])("ignores outdated %s responses after changing sources", async outcome => {
+  let resolve, reject
+  provider.getRegistries.mockReturnValueOnce(new Promise((done, fail) => {
+    resolve = done
+    reject = fail
+  }))
+  const wrapper = mount(CollectionsPage, { props: { sources, endpoint: sources[0].endpoint } })
+  await flushPromises()
+  await wrapper.get("select").setValue("1")
+  await flushPromises()
+  expect(wrapper.findAll("tbody tr")).toHaveLength(4)
+  if (outcome === "success") {
+    resolve([])
+  } else {
+    reject(new Error("Old source failed"))
+  }
+  await flushPromises()
+  expect(wrapper.findAll("tbody tr")).toHaveLength(4)
+  expect(wrapper.find("[role='alert']").exists()).toBe(false)
+  const link = wrapper.get("tbody a").attributes("href")
+  expect(new URL(link, window.location.origin).searchParams.get("endpoint")).toBe(sources[1].endpoint)
 })
