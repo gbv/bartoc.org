@@ -38,11 +38,7 @@
     v-if="loading"
     class="collections-loading"
     role="status">
-    <!-- Override jskos-vue's inline sizes with the BARTOC tokens. -->
-    <LoadingIndicator
-      class="collections-loading-indicator"
-      style="width: var(--cc-space-xxl); height: var(--cc-space-xxl); border-width: var(--cc-space-xs)"
-      aria-hidden="true" />
+    <BartocLoadingIndicator />
     Loading collections…
   </p>
   <p
@@ -56,8 +52,8 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue"
 import { cdk, addAllProviders } from "cocoda-sdk"
-import { LoadingIndicator } from "jskos-vue"
 import jskos from "jskos-tools"
+import BartocLoadingIndicator from "../components/BartocLoadingIndicator.vue"
 import CollectionList from "../components/CollectionList.vue"
 import { applyTs4NfdiWorkaround } from "../utils/collectionProvider.js"
 
@@ -151,11 +147,5 @@ function changeSource() {
   gap: var(--cc-space-sm);
   margin-block: var(--cc-space-xl);
   color: var(--cc-color-muted);
-}
-
-.collections-loading-indicator {
-  --jskos-vue-loadingIndicator-primary-color: var(--cc-border-color-control);
-  --jskos-vue-loadingIndicator-secondary-color: var(--cc-color-primary);
-  animation-duration: 1s;
 }
 </style>

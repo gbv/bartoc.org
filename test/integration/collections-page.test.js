@@ -92,7 +92,7 @@ it("loads the configured URL source after mounting, keeping SSR independent of r
   const wrapper = mount(CollectionsPage, { props })
   await flushPromises()
   expect(wrapper.text()).toContain("Loading collections…")
-  const loader = wrapper.get(".collections-loading-indicator")
+  const loader = wrapper.get(".bartoc-loading-indicator")
   expect(loader.element.style.width).toBe("var(--cc-space-xxl)")
   expect(loader.element.style.borderWidth).toBe("var(--cc-space-xs)")
   expect(wrapper.get("input[type='search']").element.disabled).toBe(true)

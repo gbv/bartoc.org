@@ -6,7 +6,7 @@
     v-if="isSourceLoading"
     class="cc-concept-loading"
     role="status">
-    <LoadingIndicator size="lg" />
+    <BartocLoadingIndicator size="sm" />
     Loading data source…
   </p>
   <p
@@ -138,8 +138,9 @@
 
 <script setup>
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from "vue"
-import { ConceptTree, ItemSelect, LoadingIndicator } from "jskos-vue"
+import { ConceptTree, ItemSelect } from "jskos-vue"
 import jskos from "jskos-tools"
+import BartocLoadingIndicator from "./BartocLoadingIndicator.vue"
 import ConceptDetails from "./ConceptDetails.vue"
 import ServiceLink from "./ServiceLink.vue"
 import { apiTypesScheme, registryForScheme, sortConcepts } from "../utils.js"

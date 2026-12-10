@@ -169,10 +169,7 @@
                 v-if="pendingTerminologyCountUris.has(registry.uri)"
                 role="status"
                 :aria-label="`Loading terminology count for ${registryLabel(registry)}`">
-                <loading-indicator
-                  class="registry-count-loading-indicator"
-                  size="lg"
-                  aria-hidden="true" />
+                <BartocLoadingIndicator size="sm" />
               </span>
               <a
                 v-else
@@ -231,7 +228,8 @@ import { computed, onMounted, reactive, ref } from "vue"
 import { library } from "@fortawesome/fontawesome-svg-core"
 import { faArrowUpRightFromSquare, faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome"
-import { Arrow, LoadingIndicator } from "jskos-vue"
+import { Arrow } from "jskos-vue"
+import BartocLoadingIndicator from "./BartocLoadingIndicator.vue"
 
 library.add(faArrowUpRightFromSquare, faMagnifyingGlass)
 
@@ -686,11 +684,6 @@ const filteredRegistries = computed(() => {
     max-width: none;
     margin-top: var(--cc-space-xs);
   }
-}
-
-.registry-count-loading-indicator {
-  --jskos-vue-loadingIndicator-primary-color: var(--cc-color-on-primary);
-  --jskos-vue-loadingIndicator-secondary-color: var(--cc-color-primary);
 }
 
 .registry-filter-count {

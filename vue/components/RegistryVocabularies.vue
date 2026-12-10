@@ -4,9 +4,7 @@
       v-if="status === 'loading'"
       role="status"
       :aria-label="`Loading terminologies listed in ${registryUri}`">
-      <loading-indicator
-        size="lg"
-        aria-hidden="true" />
+      <BartocLoadingIndicator size="sm" />
     </span>
 
     <template v-else-if="status === 'ready'">
@@ -50,7 +48,8 @@
 
 <script setup>
 import { computed, onMounted, ref } from "vue"
-import { LoadingIndicator, ItemName } from "jskos-vue"
+import { ItemName } from "jskos-vue"
+import BartocLoadingIndicator from "./BartocLoadingIndicator.vue"
 
 const props = defineProps({
   registryUri: {

@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest"
 import { mount, flushPromises } from "@vue/test-utils"
 import ConceptDetails from "../../vue/components/ConceptDetails.vue"
+import BartocLoadingIndicator from "../../vue/components/BartocLoadingIndicator.vue"
 
 const utilsMocks = vi.hoisted(() => ({
   sortConcepts: vi.fn((concepts) => concepts),
@@ -175,7 +176,7 @@ describe("ConceptDetails", () => {
     const { wrapper, registry } = mountDetails()
 
     expect(wrapper.get("[role='status']").text()).toContain("Loading concept details")
-    expect(wrapper.getComponent(componentMocks.LoadingIndicator).props("size")).toBe("lg")
+    expect(wrapper.getComponent(BartocLoadingIndicator).props("size")).toBe("sm")
     expect(wrapper.find("[data-testid='item-details']").exists()).toBe(false)
 
     await flushPromises()

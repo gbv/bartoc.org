@@ -7,7 +7,7 @@ const registryUri = "http://bartoc.org/en/node/18605"
 const vocabulariesUrl = "/api/voc?partOf=http%3A%2F%2Fbartoc.org%2Fen%2Fnode%2F18605&limit=10"
 const searchUrl = "/vocabularies?partOf=http%3A%2F%2Fbartoc.org%2Fen%2Fnode%2F18605"
 
-const LoadingIndicatorStub = {
+const BartocLoadingIndicatorStub = {
   template: "<span data-testid=\"loading-indicator\" />",
 }
 
@@ -42,7 +42,7 @@ async function mountRegistryVocabularies(fetchImpl) {
     },
     global: {
       stubs: {
-        LoadingIndicator: LoadingIndicatorStub,
+        BartocLoadingIndicator: BartocLoadingIndicatorStub,
       },
     },
   })
