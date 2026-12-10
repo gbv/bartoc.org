@@ -118,6 +118,25 @@ To be able to log in, add, and edit vocabularies, you need to setup and configur
 }
 ```
 
+### Collection sources
+
+`collections` is an optional array of JSKOS Service or Distribution objects. It
+defaults to `[]`. For example:
+
+```json
+{
+  "collections": [{
+    "prefLabel": { "en": "TS4NFDI API Gateway" },
+    "api": "http://bartoc.org/api-type/mod",
+    "endpoint": "https://terminology.services.base4nfdi.de/api-gateway/"
+  }]
+}
+```
+
+`/collections` currently provides source selection only; it does not fetch external
+collections yet. The `endpoint` query parameter selects a configured source by
+its `endpoint`, `accessURL` or `download` URL. Unknown URLs are ignored.
+
 ### jskos-server
 
 To be able to use the full functionality of BARTOC, your jskos-server installation must allow concept schemes to be written via the API, e.g.:

@@ -10,6 +10,7 @@
   "fullname": "Basic Register of Thesauri, Ontologies & Classifications",
   "sparql": null,
   "sparqlExamples": "https://gbv.github.io/bartoc-queries/workspace.json",
+  "collections": [],
   "menu": [
      {
       "url": "/about",
@@ -22,6 +23,10 @@
     {
       "url": "/registries",
       "prefLabel": { "en": "Registries" }
+    },
+    {
+      "url": "/collections",
+      "prefLabel": { "en": "Collections" }
     },
     {
       "url": "/software",

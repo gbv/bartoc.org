@@ -21,6 +21,14 @@ import { getConceptsInBatches } from "./src/backend.js"
 import { ReportsDirectory } from "./src/dvrf.js"
 import { renderVueDocument } from "./src/vueDocument.js"
 import { URL } from "url"
+import express from "express"
+import redirectsRoute from "./routes/redirects.js"
+import apiRoute from "./routes/api.js"
+import uriRoute from "./routes/uri.js"
+import createQualityRoute from "./routes/quality.js"
+import createSparqlRoute from "./routes/sparql.js"
+import createCollectionsRoute from "./routes/collections.js"
+
 const __dirname = new URL(".", import.meta.url).pathname
 
 const backend = config.registry
@@ -28,7 +36,6 @@ const backend = config.registry
 config.log(`Running in ${config.env} mode.`)
 
 // Initialize express with settings
-import express from "express"
 const app = express()
 const httpServer = createHttpServer(app)
 app.set("json spaces", 2)
@@ -76,62 +83,6 @@ app.use(
   express.static("node_modules/@matdata/yasgui/build"),
 )
 
-import redirectsRoute from "./routes/redirects.js"
-import apiRoute from "./routes/api.js"
-import uriRoute from "./routes/uri.js"
-import createQualityRoute from "./routes/quality.js"
-import createSparqlRoute from "./routes/sparql.js"
-
-app.use(redirectsRoute)
-app.use("/api", apiRoute)
-app.use(uriRoute)
-
-app.use(createSparqlRoute({
-  endpoint: config.sparql,
-  examples: config.sparqlExamples,
-  render: sendVuePage,
-}))
-
-app.get("/software", (req, res, next) => sendVuePage(req, res, {
-  title: "Software",
-  vuePage: "software",
-}).catch(next))
-
-app.get("/download", (req, res, next) => sendVuePage(req, res, {
-  title: "Download",
-  vuePage: "download",
-}).catch(next))
-
-app.get("/contributing", (req, res, next) => sendVuePage(req, res, {
-  title: "Contributing",
-  vuePage: "contributing",
-}).catch(next))
-
-app.get("/about", (req, res, next) => sendVuePage(req, res, {
-  title: "About",
-  vuePage: "about",
-}).catch(next))
-
-app.get("/contact", (req, res, next) => sendVuePage(req, res, {
-  vuePage: "contact",
-}).catch(next))
-
-app.get("/top-rated-points", (req, res, next) => sendVuePage(req, res, {
-  vuePage: "topRatedPoints",
-}).catch(next))
-
-app.get(["/", "/index"], async (req, res, next) => {
-  try {
-    const schemes = await backend.getSchemes({ params: { limit: 1 } })
-    await sendVuePage(req, res, {
-      vuePage: "home",
-      vuePageProps: { schemesCount: schemes?._totalCount ?? 0 },
-    })
-  } catch (error) {
-    next(error)
-  }
-})
-
 // Render the Vue page and send the complete HTML response.
 async function sendVuePage(req, res, locals) {
   const { path } = req
@@ -166,6 +117,120 @@ async function sendVuePage(req, res, locals) {
     html,
   }))
 }
+
+// Redirects and API routes
+app.use(redirectsRoute)
+app.use("/api", apiRoute)
+app.use(uriRoute)
+
+const reports = new ReportsDirectory(`${__dirname}data/reports`)
+app.use("/quality", createQualityRoute({ reports }))
+
+// Main pages
+app.get(["/", "/index"], async (req, res, next) => {
+  try {
+    const schemes = await backend.getSchemes({ params: { limit: 1 } })
+    await sendVuePage(req, res, {
+      vuePage: "home",
+      vuePageProps: { schemesCount: schemes?._totalCount ?? 0 },
+    })
+  } catch (error) {
+    next(error)
+  }
+})
+
+app.get("/about", (req, res, next) => sendVuePage(req, res, {
+  title: "About",
+  vuePage: "about",
+}).catch(next))
+
+// vocabulary search should be delivered by bartoc-search instead
+app.get("/vocabularies", (req, res, next) => sendVuePage(req, res, {
+  title: "Missing bartoc-search",
+  vuePage: "missingSearch",
+}).catch(next))
+
+// list of terminology registries
+app.get("/registries", (req, res, next) => {
+  if (req.query.format === "jskos") {
+    return res.redirect("/api/registries?limit=1000")
+  }
+  return sendVuePage(req, res, {
+    title: "Terminology Registries",
+    vuePage: "registries",
+  }).catch(next)
+})
+
+app.use(createCollectionsRoute({ sources: config.collections, render: sendVuePage }))
+
+app.get("/software", (req, res, next) => sendVuePage(req, res, {
+  title: "Software",
+  vuePage: "software",
+}).catch(next))
+
+app.get("/stats", async (req, res, next) => {
+  backend.getSchemes({ params: { limit: 1 } })
+    .then(schemes => {
+      return sendVuePage(req, res, {
+        title: "Statistics",
+        vuePage: "stats",
+        stylesheets: ["/css/stats.css"],
+        vuePageProps: {
+          reports: reports.getSummaries(),
+          schemesCount: schemes._totalCount,
+        },
+      })
+    })
+    .catch(e => {
+      next(e)
+    })
+})
+
+app.get("/stats/registries", async (req, res, next) => {
+  let summary = null
+
+  try {
+    summary = JSON.parse(await readFile(`${__dirname}data/registry-reports/summary.json`, "utf8"))
+    if (!Array.isArray(summary?.rows) || !Number.isInteger(summary.registryCount)) {
+      throw new Error("Invalid registry summary")
+    }
+  } catch (error) {
+    if (error.code !== "ENOENT") {
+      return next(error)
+    }
+  }
+
+  return sendVuePage(req, res, {
+    title: "Registry Statistics",
+    vuePage: "registryStats",
+    vuePageProps: { summary },
+  }).catch(next)
+})
+
+app.use(createSparqlRoute({
+  endpoint: config.sparql,
+  examples: config.sparqlExamples,
+  render: sendVuePage,
+}))
+
+// Other pages and editor
+app.get("/contact", (req, res, next) => sendVuePage(req, res, {
+  vuePage: "contact",
+}).catch(next))
+
+app.get("/contributing", (req, res, next) => sendVuePage(req, res, {
+  title: "Contributing",
+  vuePage: "contributing",
+}).catch(next))
+
+app.get("/download", (req, res, next) => sendVuePage(req, res, {
+  title: "Download",
+  vuePage: "download",
+}).catch(next))
+
+app.get("/top-rated-points", (req, res, next) => sendVuePage(req, res, {
+  vuePage: "topRatedPoints",
+}).catch(next))
 
 // edit form
 app.get("/edit", async (req, res, next) => {
@@ -206,12 +271,58 @@ app.get("/edit", async (req, res, next) => {
   }).catch(next)
 })
 
-// vocabulary search should be delivered by bartoc-search instead
-app.get("/vocabularies", (req, res, next) => sendVuePage(req, res, {
-  title: "Missing bartoc-search",
-  vuePage: "missingSearch",
-}).catch(next))
+// Individual records
+// TODO: ILC is not in the BARTOC registry yet
+app.get("/ILC/1/:id([a-z0-9-]+)", conceptPageHandler("https://bartoc.org/ILC/1/") )
 
+// BARTOC ID => registry or vocabulary (if found)
+app.get("/en/node/:id([0-9]+)", async (req, res, next) => {
+  const uri = `http://bartoc.org/en/node/${req.params.id}`
+
+  let path = "/vocabularies"
+  let item
+
+  try {
+    item = await backendDataByUri(uri)
+  } catch (error) {
+    config.warn(`Could not load item ${uri} from backend data endpoint.`, error)
+  }
+
+  if (!item) {
+    try {
+      const result = await backend.getSchemes({ properties: "*", params: { uri } })
+      if (result.length === 1) {
+        item = result[0]
+      }
+    } catch (error) {
+      return next(error)
+    }
+  }
+
+  if (item) {
+    const storedItem = item
+    const { format } = req.query
+    const isCanonicalFormat = format === "json" ||
+      format === "jsonld" ||
+      Boolean(rdfContentType[format])
+    // Machine-readable formats do not need labels or computed backlinks.
+    const presentationView = isCanonicalFormat
+      ? { presentationItem: storedItem, derivedFields: {} }
+      : await buildPresentationView(storedItem)
+    path = storedItem.type?.[0] === "http://www.w3.org/ns/dcat#Catalog"
+      ? "/registries"
+      : "/vocabularies"
+    try {
+      return await sendItem(req, res, storedItem, { path, ...presentationView })
+    } catch (error) {
+      return next(error)
+    }
+  } else {
+    return next()
+  }
+})
+
+// Record preparation and rendering
 function mergeSubjectMetadata(subject, resolved) {
   const cleaned = jskos.clean({
     ...resolved,
@@ -455,49 +566,6 @@ async function buildPresentationView(storedItem) {
   return { presentationItem, derivedFields, nkosTypes }
 }
 
-// Quality reports and statistics
-const reports = new ReportsDirectory(`${__dirname}data/reports`)
-app.use("/quality", createQualityRoute({ reports }))
-
-app.get("/stats", async (req, res, next) => {
-  backend.getSchemes({ params: { limit: 1 } })
-    .then(schemes => {
-      return sendVuePage(req, res, {
-        title: "Statistics",
-        vuePage: "stats",
-        stylesheets: ["/css/stats.css"],
-        vuePageProps: {
-          reports: reports.getSummaries(),
-          schemesCount: schemes._totalCount,
-        },
-      })
-    })
-    .catch(e => {
-      next(e)
-    })
-})
-
-app.get("/stats/registries", async (req, res, next) => {
-  let summary = null
-
-  try {
-    summary = JSON.parse(await readFile(`${__dirname}data/registry-reports/summary.json`, "utf8"))
-    if (!Array.isArray(summary?.rows) || !Number.isInteger(summary.registryCount)) {
-      throw new Error("Invalid registry summary")
-    }
-  } catch (error) {
-    if (error.code !== "ENOENT") {
-      return next(error)
-    }
-  }
-
-  return sendVuePage(req, res, {
-    title: "Registry Statistics",
-    vuePage: "registryStats",
-    vuePageProps: { summary },
-  }).catch(next)
-})
-
 // Serve an individual concept with given prefix
 function conceptPageHandler(prefix) {
   return async (req, res, next) => {
@@ -507,67 +575,6 @@ function conceptPageHandler(prefix) {
       .catch(next)
   }
 }
-
-// TODO: ILC is not in the BARTOC registry yet
-app.get("/ILC/1/:id([a-z0-9-]+)", conceptPageHandler("https://bartoc.org/ILC/1/") )
-
-// list of terminology registries
-app.get("/registries", (req, res, next) => {
-  if (req.query.format === "jskos") {
-    return res.redirect("/api/registries?limit=1000")
-  }
-  return sendVuePage(req, res, {
-    title: "Terminology Registries",
-    vuePage: "registries",
-  }).catch(next)
-})
-
-// BARTOC ID => registry or vocabulary (if found)
-app.get("/en/node/:id([0-9]+)", async (req, res, next) => {
-  const uri = `http://bartoc.org/en/node/${req.params.id}`
-
-  let path = "/vocabularies"
-  let item
-
-  try {
-    item = await backendDataByUri(uri)
-  } catch (error) {
-    config.warn(`Could not load item ${uri} from backend data endpoint.`, error)
-  }
-
-  if (!item) {
-    try {
-      const result = await backend.getSchemes({ properties: "*", params: { uri } })
-      if (result.length === 1) {
-        item = result[0]
-      }
-    } catch (error) {
-      return next(error)
-    }
-  }
-
-  if (item) {
-    const storedItem = item
-    const { format } = req.query
-    const isCanonicalFormat = format === "json" ||
-      format === "jsonld" ||
-      Boolean(rdfContentType[format])
-    // Machine-readable formats do not need labels or computed backlinks.
-    const presentationView = isCanonicalFormat
-      ? { presentationItem: storedItem, derivedFields: {} }
-      : await buildPresentationView(storedItem)
-    path = storedItem.type?.[0] === "http://www.w3.org/ns/dcat#Catalog"
-      ? "/registries"
-      : "/vocabularies"
-    try {
-      return await sendItem(req, res, storedItem, { path, ...presentationView })
-    } catch (error) {
-      return next(error)
-    }
-  } else {
-    return next()
-  }
-})
 
 async function backendDataByUri(uri) {
   const api = `${config.backend.api}data?${querystring.stringify({ uri })}`

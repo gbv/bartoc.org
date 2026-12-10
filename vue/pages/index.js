@@ -1,5 +1,6 @@
 import AboutPage from "./AboutPage.vue"
 import ConceptPage from "./ConceptPage.vue"
+import CollectionsPage from "./CollectionsPage.vue"
 import ContactPage from "./ContactPage.vue"
 import ContributingPage from "./ContributingPage.vue"
 import DownloadPage from "./DownloadPage.vue"
@@ -19,6 +20,7 @@ import notFoundPage from "./NotFoundPage.vue"
 export const pages = {
   about: AboutPage,
   concept: ConceptPage,
+  collections: CollectionsPage,
   contact: ContactPage,
   contributing: ContributingPage,
   download: DownloadPage,
