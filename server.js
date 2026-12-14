@@ -112,6 +112,11 @@ app.get("/about", (req, res, next) => sendVuePage(req, res, {
   vuePage: "about",
 }).catch(next))
 
+app.get("/model", (req, res, next) => sendVuePage(req, res, {
+  title: "Data Model",
+  vuePage: "model",
+}).catch(next))
+
 app.get("/contact", (req, res, next) => sendVuePage(req, res, {
   vuePage: "contact",
 }).catch(next))

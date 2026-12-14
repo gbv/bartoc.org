@@ -8,6 +8,7 @@ import ErrorPage from "./ErrorPage.vue"
 import HomePage from "./HomePage.vue"
 import ItemPage from "./ItemPage.vue"
 import MissingSearchPage from "./MissingSearchPage.vue"
+import ModelPage from "./ModelPage.vue"
 import RegistriesPage from "./RegistriesPage.vue"
 import RegistryStatsPage from "./RegistryStatsPage.vue"
 import SoftwarePage from "./SoftwarePage.vue"
@@ -26,6 +27,7 @@ export const pages = {
   error: ErrorPage,
   home: HomePage,
   missingSearch: MissingSearchPage,
+  model: ModelPage,
   registries: RegistriesPage,
   registryStats: RegistryStatsPage,
   registry: ItemPage,

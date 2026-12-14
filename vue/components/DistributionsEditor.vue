@@ -56,41 +56,41 @@
         </fieldset>
       </div>
 
-      <dl
+      <div
         v-if="hasVisibleMetadata(distribution)"
         class="cc-distributions-editor__metadata">
         <div
           v-if="isDirectDownload(distribution) && distribution.format"
           class="cc-distributions-editor__metadata-item">
-          <dt>Format</dt>
-          <dd>{{ distribution.format }}</dd>
+          <label>Format</label>
+          <div>{{ distribution.format }}</div>
         </div>
         <div
           v-if="isDirectDownload(distribution) && distribution.mimetype"
           class="cc-distributions-editor__metadata-item">
-          <dt>MIME type</dt>
-          <dd>{{ distribution.mimetype }}</dd>
+          <label>MIME type</label>
+          <div>{{ distribution.mimetype }}</div>
         </div>
         <div
           v-if="distribution.version"
           class="cc-distributions-editor__metadata-item">
-          <dt>Version</dt>
-          <dd>{{ distribution.version }}</dd>
+          <label>Version</label>
+          <div>{{ distribution.version }}</div>
         </div>
         <div
           v-if="distribution.license?.length"
           class="cc-distributions-editor__metadata-item">
-          <dt>License</dt>
-          <dd>
+          <label>License</label>
+          <div>
             <template
               v-for="(license, licenseIndex) in distribution.license"
               :key="license.uri || licenseIndex">
               <span v-if="licenseIndex">; </span>
               <ItemName :item="license" />
             </template>
-          </dd>
+          </div>
         </div>
-      </dl>
+      </div>
     </div>
 
     <div class="cc-distributions-editor__new">

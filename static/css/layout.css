@@ -127,6 +127,23 @@ a[href*="orcid.org"]:before {
   margin-left: -1px;
 }
 
+dd > dl {
+  margin-bottom: 0;
+  padding-left: 2em;
+}
+dt {
+  font-weight: bold;
+  float: left;
+  clear: left;
+  margin-right: 0.3em;
+}
+dt::after {
+  content: ":";
+}
+dd {
+  margin-left: 0em;
+}
+
 /* Vocabulary Search Bar */
 .vocabulary-search {
   padding: var(--cc-space-xl);
