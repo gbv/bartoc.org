@@ -144,6 +144,11 @@ app.get("/about", (req, res, next) => sendVuePage(req, res, {
   vuePage: "about",
 }).catch(next))
 
+app.get("/model", (req, res, next) => sendVuePage(req, res, {
+  title: "Data Model",
+  vuePage: "model",
+}).catch(next))
+
 // vocabulary search should be delivered by bartoc-search instead
 app.get("/vocabularies", (req, res, next) => sendVuePage(req, res, {
   title: "Missing bartoc-search",

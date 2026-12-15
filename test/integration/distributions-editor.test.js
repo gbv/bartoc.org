@@ -16,7 +16,7 @@ function updatedDistributions(wrapper) {
 
 function metadataLabels(wrapper) {
   return wrapper.get(".cc-distributions-editor__metadata")
-    .findAll("dt")
+    .findAll("label")
     .map(label => label.text())
 }
 
@@ -106,7 +106,7 @@ describe("DistributionsEditor", () => {
 
     const metadata = wrapper.get(".cc-distributions-editor__metadata")
     const rows = metadata.findAll(".cc-distributions-editor__metadata-item").map(row =>
-      [row.get("dt").text(), row.get("dd").text()],
+      [row.get("label").text(), row.get("div").text()],
     )
 
     expect(rows).toEqual([

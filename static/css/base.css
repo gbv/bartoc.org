@@ -94,7 +94,6 @@ hr {
 }
 
 ol,
-ul,
 dl {
   margin-top: 0;
   margin-bottom: var(--cc-space-md);
