@@ -1,11 +1,13 @@
 <template>
   <div>
-    <!-- TODO: set registryCount and repositoryCount via Vue -->
     <p>
-      BARTOC knows about <a href="/registries"><!--%= registryCount %--> terminology registries</a>,
-      including itself.
-      <!--%= repositoryCount %--> Some registries
-      also provide access to full terminologies
+      BARTOC knows about <a href="/registries">
+        <template v-if="registriesLoaded">{{ registryCount }} </template>
+        terminology {{ registryCount === 1 ? "registry" : "registries" }}</a>,
+      including itself. In addition to these curated registries,
+      BARTOC provides access to <a href="/collections">external terminology collections</a>.
+      {{ registriesLoaded ? repositoryCount : "Some" }} of these registries
+      also {{ registriesLoaded && repositoryCount === 1 ? "provides" : "provide" }} access to full terminologies
       either via an API (terminology <b>service</b>) or by other means
       (terminology <b>repository</b>): these are
       <a href="/stats/registries">harvested regularly</a>.
@@ -249,6 +251,10 @@ const apiTypeLabels = { // TODO: use live API types vocabulary instead of hard-c
 
 const registries = ref([])
 const registriesLoaded = ref(false)
+const registryCount = computed(() => registries.value.length)
+const repositoryCount = computed(() => registries.value.filter(registry =>
+  registry.type?.includes(fullRepositoryType),
+).length)
 const searchQuery = ref("")
 const selectedApi = ref("")
 const harvestedTotals = ref(new Map())
