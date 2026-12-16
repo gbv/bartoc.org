@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, it, expect, vi } from "vitest"
-import { flushPromises, mount } from "@vue/test-utils"
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils"
 import RegistryVocabularies from "../../vue/components/RegistryVocabularies.vue"
+import ItemPage from "../../vue/pages/ItemPage.vue"
+import { collectionRegistries } from "../fixtures/collections.js"
 
 const registryUri = "http://bartoc.org/en/node/18605"
 const vocabulariesUrl = "/api/voc?partOf=http%3A%2F%2Fbartoc.org%2Fen%2Fnode%2F18605&limit=10"
@@ -51,6 +53,7 @@ async function mountRegistryVocabularies(fetchImpl) {
   return wrapper
 }
 
+enableAutoUnmount(afterEach)
 afterEach(() => {
   vi.unstubAllGlobals()
 })
@@ -66,6 +69,7 @@ describe("RegistryVocabularies", () => {
       "Chinese Agricultural Thesaurus",
     )
     expect(wrapper.get("ul").classes()).toContain("registry-vocabulary-list")
+    expect(wrapper.get("a[href='/en/node/18606']").attributes("target")).toBeUndefined()
   })
 
   it("links to all terminologies with the total count", async () => {
@@ -96,5 +100,55 @@ describe("RegistryVocabularies", () => {
     })
 
     expect(wrapper.get(`a[href='${searchUrl}']`).text()).toBe("search in BARTOC")
+  })
+
+  it("keeps local registry counts and previews independent of supplied schemes", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response([vocabulary()], 25)))
+    const wrapper = mount(ItemPage, { props: {
+      title: "Local registry",
+      item: { ...collectionRegistries[1], uri: registryUri },
+    } })
+    await flushPromises()
+
+    expect(fetch).toHaveBeenCalledWith(vocabulariesUrl)
+    expect(wrapper.text()).toContain("Terminologies (25 in BARTOC)")
+    expect(wrapper.get(`a[href='${searchUrl}']`).text()).toBe("show all (25)")
+  })
+
+  it("previews and expands explicit membership locally using the existing terminology links", async () => {
+    vi.stubGlobal("fetch", vi.fn())
+    const schemes = [vocabulary(), ...collectionRegistries[0].schemes]
+    const wrapper = mount(RegistryVocabularies, { props: { registryUri, externalCollection: true, schemes } })
+    await flushPromises()
+
+    expect(wrapper.findAll("li")).toHaveLength(10)
+    expect(wrapper.get("a[href='/en/node/18606']").text()).toContain("Chinese Agricultural Thesaurus")
+    expect(wrapper.get(`a[href='${schemes[1].uri}']`).exists()).toBe(true)
+    expect(wrapper.find("a[href^='/vocabularies']").exists()).toBe(false)
+    expect(wrapper.get("button").text()).toBe("show all (13)")
+    await wrapper.get("button").trigger("click")
+    expect(wrapper.findAll("li")).toHaveLength(13)
+    for (const link of wrapper.findAll("li a")) {
+      expect(link.attributes("target")).toBe("_blank")
+      expect(link.attributes("rel")).toBe("noopener noreferrer")
+      expect(link.get(".cc-visually-hidden").text()).toBe("(opens in a new tab)")
+      expect(link.get("svg[data-icon='arrow-up-right-from-square']").attributes("aria-hidden")).toBe("true")
+    }
+    expect(wrapper.find("button").exists()).toBe(false)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [[], "No terminologies listed in this collection."],
+    [undefined, "Collection membership information is not available."],
+  ])("distinguishes empty and missing membership (%j) without requesting BARTOC", async (schemes, message) => {
+    vi.stubGlobal("fetch", vi.fn())
+    const wrapper = mount(RegistryVocabularies, { props: { registryUri, externalCollection: true, schemes } })
+    await flushPromises()
+
+    expect(wrapper.text()).toBe(message)
+    expect(wrapper.find("a").exists()).toBe(false)
+    expect(wrapper.find("button").exists()).toBe(false)
+    expect(fetch).not.toHaveBeenCalled()
   })
 })

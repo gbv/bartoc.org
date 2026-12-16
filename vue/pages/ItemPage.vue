@@ -104,10 +104,12 @@
         @count="qualitySummary = $event" />
     </Tab>
     <Tab
-      v-if="isRegistry && !externalCollection"
+      v-if="isRegistry"
       :title="registryTerminologiesTitle">
       <RegistryVocabularies
         :registry-uri="item.uri"
+        :external-collection="externalCollection"
+        :schemes="item.schemes"
         @count="registryTerminologyCount = $event" />
     </Tab>
   </Tabs>
@@ -227,7 +229,7 @@ const renderQualityTab = computed(() => userCanEdit.value || qualityTabAvailable
 // This list mirrors the order of visible Tab components and maps URL fragments
 // to the numeric index required by jskos-vue-tabs.
 const tabs = computed(() => isRegistry.value
-  ? ["about", "access", "identifiers", ...(!props.externalCollection ? ["terminologies"] : [])]
+  ? ["about", "access", "identifiers", "terminologies"]
   : [
     "about",
     "access",
@@ -237,11 +239,14 @@ const tabs = computed(() => isRegistry.value
     ...(qualityTabAvailable.value ? ["quality"] : []),
   ])
 const registryTerminologyCount = ref(null)
-const registryTerminologiesTitle = computed(() =>
-  registryTerminologyCount.value === null
+const registryTerminologiesTitle = computed(() => {
+  const count = props.externalCollection
+    ? (props.item.schemes?.length ?? null)
+    : registryTerminologyCount.value
+  return count === null
     ? "Terminologies"
-    : `Terminologies (${registryTerminologyCount.value} in BARTOC)`,
-)
+    : `Terminologies (${count}${props.externalCollection ? "" : " in BARTOC"})`
+})
 const activeTab = ref(0)
 const ready = ref(false)
 
@@ -297,7 +302,7 @@ function syncTabFromHash() {
   qualityRequested.value = !props.externalCollection && requestedTab === "quality"
   const index = tabs.value.indexOf(requestedTab)
   activeTab.value = index === -1 ? 0 : index
-  // External collections only expose their rendered metadata tabs.
+  // External collections only expose their rendered tabs.
   if (props.externalCollection && requestedTab && index === -1) {
     window.history.replaceState({}, "", `${window.location.pathname}${window.location.search}#about`)
   }

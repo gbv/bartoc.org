@@ -289,7 +289,7 @@ it("hydrates a direct collection link before resolving the collection in the bro
     await flushPromises()
     expect(container.querySelector("h1").textContent).toBe("Alpha Science")
     expect([...container.querySelectorAll(".jskos-vue-tabs-header-item")].map(tab => tab.textContent.trim()))
-      .toEqual(["About", "Access", "Identifiers"])
+      .toEqual(["About", "Access", "Identifiers", "Terminologies (2)"])
     expect(container.querySelector("a[href^='/collections']")).toBe(back)
     expect(provider.getRegistry).toHaveBeenCalledWith({ registry: { id: props.uri } })
     expect(provider.getRegistries).not.toHaveBeenCalled()
@@ -323,14 +323,14 @@ it("renders external collection metadata read-only, including string abstracts f
   expect(page.props("resourcePath")).toBe("")
   expect(wrapper.findAll("h1").map(heading => heading.text())).toEqual(["Alpha Science"])
   expect(wrapper.text()).not.toContain("BARTOC can access lists of terminologies")
-  expect(wrapper.findAll(".jskos-vue-tabs-header-item").map(tab => tab.text())).toEqual(["About", "Access", "Identifiers"])
+  expect(wrapper.findAll(".jskos-vue-tabs-header-item").map(tab => tab.text())).toEqual(["About", "Access", "Identifiers", "Terminologies (2)"])
   expect(wrapper.findAll(".abstract-block p").map(p => p.text())).toEqual(["First paragraph", "Second paragraph"])
   expect(wrapper.get("a[href='https://example.org/science/']").exists()).toBe(true)
   expect(wrapper.get("a[href='https://example.org/science/id']").exists()).toBe(true)
   expect(wrapper.find("a[href^='/edit']").exists()).toBe(false)
   expect(wrapper.find("a[href^='/api/data']").exists()).toBe(false)
   expect(wrapper.find("a[href*='format=']").exists()).toBe(false)
-  expect(wrapper.findComponent({ name: "RegistryVocabularies" }).exists()).toBe(false)
+  expect(wrapper.findComponent({ name: "RegistryVocabularies" }).exists()).toBe(true)
   expect(fetch).not.toHaveBeenCalled()
   expect(collection.definition.en).toBe("First paragraph\nSecond paragraph")
 })
@@ -353,9 +353,28 @@ it("restores and switches metadata tabs while preserving the collection URL", as
   expect(wrapper.get(".jskos-vue-tabs-header-item-active").text()).toBe("About")
 })
 
-it.each(["terminologies", "quality"])("falls back to About for an unavailable external tab: %s", async tab => {
+it.each([
+  ["Terminologies (2)", collectionRegistries[1]],
+  ["Terminologies (0)", collectionRegistries[2]],
+  ["Terminologies", collectionRegistries[3]],
+])("restores #terminologies with the tab title %s", async (title, collection) => {
+  provider.getRegistry.mockResolvedValue(collection)
+  const props = { sources, endpoint: sources[0].endpoint, uri: collection.uri }
+  window.history.replaceState(null, "", `/collections?${new URLSearchParams({ endpoint: props.endpoint, uri: props.uri })}#terminologies`)
+  const wrapper = mount(CollectionsPage, { props })
+  await flushPromises()
+
+  expect(wrapper.get(".jskos-vue-tabs-header-item-active").text()).toBe(title)
+  expect(window.location.hash).toBe("#terminologies")
+  expect(wrapper.getComponent(ItemPage).props("externalCollection")).toBe(true)
+  expect(fetch).not.toHaveBeenCalled()
+  expect(provider.getRegistry).toHaveBeenCalledTimes(1)
+  expect(provider.getRegistries).not.toHaveBeenCalled()
+})
+
+it("falls back to About for the unavailable external quality tab", async () => {
   const props = { sources, endpoint: sources[0].endpoint, uri: collectionRegistries[1].uri }
-  window.history.replaceState(null, "", `/collections?${new URLSearchParams({ endpoint: props.endpoint, uri: props.uri })}#${tab}`)
+  window.history.replaceState(null, "", `/collections?${new URLSearchParams({ endpoint: props.endpoint, uri: props.uri })}#quality`)
   const wrapper = mount(CollectionsPage, { props, global: { provide: { header: { editAccess: ref("allowed") } } } })
   await flushPromises()
   expect(wrapper.get(".jskos-vue-tabs-header-item-active").text()).toBe("About")

@@ -37,13 +37,15 @@ it("also displays descriptions returned as strings by MOD", () => {
   expect(wrapper.get(`#${link.attributes("aria-describedby")}`).text()).toBe("A collection description.")
 })
 
-it("encodes endpoint and collection URI in the links", () => {
+it("encodes endpoint and collection URI in same-tab links", () => {
   const wrapper = mountList()
-  const url = new URL(wrapper.get("tbody a").attributes("href"), "http://localhost")
+  const link = wrapper.get("tbody a")
+  const url = new URL(link.attributes("href"), "http://localhost")
   expect(url.pathname).toBe("/collections")
   expect(url.searchParams.get("endpoint")).toBe(endpoint)
   expect(url.searchParams.get("uri")).toBe(collectionRegistries[1].uri)
   expect(url.hash).toBe("")
+  expect(link.attributes("target")).toBeUndefined()
 })
 
 it("filters names and descriptions and clears the search", async () => {
