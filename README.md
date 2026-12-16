@@ -137,8 +137,16 @@ defaults to `[]`. For example:
 Cocoda SDK. SSR does not request external data. The `endpoint` query parameter
 selects a configured source by its `endpoint`, `accessURL` or `download` URL.
 Unknown URLs are ignored; sources without collection support show an error.
-In development only, TS4NFDI uses a temporary request workaround for
-[cocoda-sdk#112](https://github.com/gbv/cocoda-sdk/issues/112).
+Without `uri`, the page lists collections from the selected source. The optional
+`uri` query parameter opens an individual collection, retrieved directly by URI
+using Cocoda SDK's `getRegistry({ registry: { id: uri } })`:
+
+```text
+/collections?endpoint=<encoded-source-url>&uri=<encoded-collection-uri>
+```
+
+"Back to collections" keeps the selected endpoint and removes the collection URI
+and tab hash.
 
 ### jskos-server
 

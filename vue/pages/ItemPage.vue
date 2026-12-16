@@ -104,7 +104,7 @@
         @count="qualitySummary = $event" />
     </Tab>
     <Tab
-      v-if="isRegistry"
+      v-if="isRegistry && !externalCollection"
       :title="registryTerminologiesTitle">
       <RegistryVocabularies
         :registry-uri="item.uri"
@@ -161,6 +161,10 @@ const props = defineProps({
     type: String,
     default: "",
   },
+  externalCollection: {
+    type: Boolean,
+    default: false,
+  },
 })
 
 const isRegistry = computed(() =>
@@ -195,7 +199,7 @@ const header = inject("header", {})
 // Edit access stays pending until login restoration and the update permission
 // check have both finished. Only allowed editors may load quality findings.
 const editAccess = computed(() => unref(header.editAccess) || "denied")
-const userCanEdit = computed(() => editAccess.value === "allowed")
+const userCanEdit = computed(() => !props.externalCollection && editAccess.value === "allowed")
 // ItemQuality reports its finding count after its live checks and daily report
 // have loaded. A null summary means that this work has not completed yet.
 const qualitySummary = ref(null)
@@ -223,7 +227,7 @@ const renderQualityTab = computed(() => userCanEdit.value || qualityTabAvailable
 // This list mirrors the order of visible Tab components and maps URL fragments
 // to the numeric index required by jskos-vue-tabs.
 const tabs = computed(() => isRegistry.value
-  ? ["about", "access", "identifiers", "terminologies"]
+  ? ["about", "access", "identifiers", ...(!props.externalCollection ? ["terminologies"] : [])]
   : [
     "about",
     "access",
@@ -290,9 +294,13 @@ const conceptScheme = computed(() => ({
 function syncTabFromHash() {
   const requestedTab = window.location.hash.slice(1)
   // Set this first so #quality is added to tabs before its index is resolved.
-  qualityRequested.value = requestedTab === "quality"
+  qualityRequested.value = !props.externalCollection && requestedTab === "quality"
   const index = tabs.value.indexOf(requestedTab)
   activeTab.value = index === -1 ? 0 : index
+  // External collections only expose their rendered metadata tabs.
+  if (props.externalCollection && requestedTab && index === -1) {
+    window.history.replaceState({}, "", `${window.location.pathname}${window.location.search}#about`)
+  }
 }
 
 function changeTab({ index }) {

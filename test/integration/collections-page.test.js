@@ -2,9 +2,10 @@
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { renderToString } from "vue/server-renderer"
-import { createSSRApp } from "vue"
+import { createSSRApp, ref } from "vue"
 import { cdk } from "cocoda-sdk"
 import CollectionsPage from "../../vue/pages/CollectionsPage.vue"
+import ItemPage from "../../vue/pages/ItemPage.vue"
 import { collectionRegistries } from "../fixtures/collections.js"
 
 vi.mock("cocoda-sdk", () => ({ cdk: { initializeRegistry: vi.fn() }, addAllProviders: vi.fn() }))
@@ -19,6 +20,7 @@ const sources = [
 let provider
 enableAutoUnmount(afterEach)
 beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, json: async () => [] }))
   provider = {
     init: vi.fn().mockResolvedValue(),
     has: { registries: true },
@@ -169,23 +171,28 @@ it("follows collection and back links using the same source and exact collection
   await flushPromises()
   const url = new URL(list.get("tbody a").attributes("href"), window.location.origin)
   list.unmount()
+  url.hash = "identifiers"
+  window.history.replaceState(null, "", url)
 
   const props = { sources, ...Object.fromEntries(url.searchParams) }
   const detail = mount(CollectionsPage, { props })
   expect(detail.find("table").exists()).toBe(false)
   await flushPromises()
-  expect(detail.get("h2").text()).toBe("Alpha Science")
+  expect(detail.get("h1").text()).toBe("Alpha Science")
   expect(provider.getRegistry).toHaveBeenCalledWith({ registry: { id: props.uri } })
   expect(provider.getRegistries).toHaveBeenCalledTimes(1)
   expect(detail.text()).toContain(collectionRegistries[1].uri)
   expect(detail.find("input[type='search']").exists()).toBe(false)
   const back = detail.get("a[href^='/collections']")
   expect(back.text()).toBe("Back to collections")
+  expect(back.element.compareDocumentPosition(detail.get("h1").element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   const backUrl = new URL(back.attributes("href"), window.location.origin)
   expect(backUrl.searchParams.get("endpoint")).toBe(sources[0].endpoint)
   expect(backUrl.searchParams.has("uri")).toBe(false)
+  expect(backUrl.hash).toBe("")
   detail.unmount()
 
+  window.history.replaceState(null, "", backUrl)
   const restored = mount(CollectionsPage, { props: { sources, ...Object.fromEntries(backUrl.searchParams) } })
   await flushPromises()
   expect(restored.findAll("tbody tr")).toHaveLength(4)
@@ -199,7 +206,7 @@ it.each([undefined, collectionRegistries[1]])("reports missing or non-matching r
   } })
   await flushPromises()
   expect(wrapper.text()).toContain("Collection not found in the selected source.")
-  expect(wrapper.find("h2").exists()).toBe(false)
+  expect(wrapper.findComponent(ItemPage).exists()).toBe(false)
   expect(wrapper.find("table").exists()).toBe(false)
   expect(provider.getRegistries).not.toHaveBeenCalled()
 })
@@ -221,7 +228,7 @@ it.each(["", "https://unconfigured.example/collections/"])(
     expect(cdk.initializeRegistry).not.toHaveBeenCalled()
     expect(wrapper.get("[role='alert']").text()).toContain("Select a configured data source")
     expect(wrapper.get("a[href='/collections']").text()).toBe("Back to collections")
-    expect(wrapper.find("h2").exists()).toBe(false)
+    expect(wrapper.findComponent(ItemPage).exists()).toBe(false)
   },
 )
 
@@ -230,8 +237,15 @@ it("preserves loading and failure feedback for a direct collection link", async 
   provider.getRegistry.mockReturnValue(new Promise((_resolve, fail) => {
     reject = fail
   }))
-  const wrapper = mount(CollectionsPage, { props: { sources, endpoint: sources[0].endpoint, uri: collectionRegistries[1].uri } })
+  const props = { sources, endpoint: sources[0].endpoint, uri: collectionRegistries[1].uri }
+  window.history.replaceState(null, "", `/collections?${new URLSearchParams({ endpoint: props.endpoint, uri: props.uri })}#access`)
+  const wrapper = mount(CollectionsPage, { props })
   await flushPromises()
+  const back = wrapper.get("a[href^='/collections']")
+  const backUrl = new URL(back.attributes("href"), window.location.origin)
+  expect(backUrl.searchParams.get("endpoint")).toBe(props.endpoint)
+  expect(backUrl.searchParams.has("uri")).toBe(false)
+  expect(backUrl.hash).toBe("")
   expect(wrapper.get("[role='status']").text()).toContain("Loading collections…")
   expect(wrapper.text()).not.toContain("Collection not found")
   reject(new Error("Service unavailable"))
@@ -239,24 +253,44 @@ it("preserves loading and failure feedback for a direct collection link", async 
   expect(wrapper.get("[role='alert']").text()).toContain("Service unavailable")
   expect(wrapper.find("[role='status']").exists()).toBe(false)
   expect(wrapper.text()).not.toContain("Collection not found")
+  expect(wrapper.get("a[href^='/collections']").element).toBe(back.element)
+  wrapper.unmount()
+
+  window.history.replaceState(null, "", backUrl)
+  const restored = mount(CollectionsPage, { props: { sources, ...Object.fromEntries(backUrl.searchParams) } })
+  await flushPromises()
+  expect(restored.findAll("tbody tr")).toHaveLength(4)
+  expect(restored.get("select").element.value).toBe("0")
 })
 
 it("hydrates a direct collection link before resolving the collection in the browser", async () => {
   const props = { sources, endpoint: sources[0].endpoint, uri: collectionRegistries[1].uri }
+  let resolve
+  provider.getRegistry.mockReturnValue(new Promise(done => {
+    resolve = done
+  }))
   const container = document.createElement("div")
   container.innerHTML = await renderToString(createSSRApp(CollectionsPage, props))
   expect(cdk.initializeRegistry).not.toHaveBeenCalled()
-  const heading = container.querySelector("h1")
+  expect(container.querySelector("h1")).toBeNull()
   const back = container.querySelector("a[href^='/collections']")
+  expect(back).not.toBeNull()
+  expect(back.textContent).toBe("Back to collections")
   const warn = vi.spyOn(console, "warn")
   const error = vi.spyOn(console, "error")
   const app = createSSRApp(CollectionsPage, props)
   try {
     app.mount(container)
-    expect(container.querySelector("h1")).toBe(heading)
-    expect(container.querySelector("a[href^='/collections']")).toBe(back)
     await flushPromises()
-    expect(container.querySelector("h2").textContent).toBe("Alpha Science")
+    expect(container.querySelector("a[href^='/collections']")).toBe(back)
+    expect(container.querySelector("h1")).toBeNull()
+    expect(container.querySelector("[role='status']").textContent).toContain("Loading collections…")
+    resolve(collectionRegistries[1])
+    await flushPromises()
+    expect(container.querySelector("h1").textContent).toBe("Alpha Science")
+    expect([...container.querySelectorAll(".jskos-vue-tabs-header-item")].map(tab => tab.textContent.trim()))
+      .toEqual(["About", "Access", "Identifiers"])
+    expect(container.querySelector("a[href^='/collections']")).toBe(back)
     expect(provider.getRegistry).toHaveBeenCalledWith({ registry: { id: props.uri } })
     expect(provider.getRegistries).not.toHaveBeenCalled()
     expect(warn).not.toHaveBeenCalled()
@@ -266,4 +300,65 @@ it("hydrates a direct collection link before resolving the collection in the bro
     warn.mockRestore()
     error.mockRestore()
   }
+})
+
+it("renders external collection metadata read-only, including string abstracts from MOD", async () => {
+  const collection = {
+    ...collectionRegistries[1],
+    definition: { en: "First paragraph\nSecond paragraph" },
+    url: "https://example.org/science/",
+    identifier: ["https://example.org/science/id"],
+    created: "2026-01-02T00:00:00Z",
+  }
+  provider.getRegistry.mockResolvedValue(collection)
+  const wrapper = mount(CollectionsPage, {
+    props: { sources, endpoint: sources[0].endpoint, uri: collection.uri },
+    global: { provide: { header: { editAccess: ref("allowed") } } },
+  })
+  await flushPromises()
+
+  const page = wrapper.getComponent(ItemPage)
+  expect(page.props("item")).toEqual(collection)
+  expect(page.props("externalCollection")).toBe(true)
+  expect(page.props("resourcePath")).toBe("")
+  expect(wrapper.findAll("h1").map(heading => heading.text())).toEqual(["Alpha Science"])
+  expect(wrapper.text()).not.toContain("BARTOC can access lists of terminologies")
+  expect(wrapper.findAll(".jskos-vue-tabs-header-item").map(tab => tab.text())).toEqual(["About", "Access", "Identifiers"])
+  expect(wrapper.findAll(".abstract-block p").map(p => p.text())).toEqual(["First paragraph", "Second paragraph"])
+  expect(wrapper.get("a[href='https://example.org/science/']").exists()).toBe(true)
+  expect(wrapper.get("a[href='https://example.org/science/id']").exists()).toBe(true)
+  expect(wrapper.find("a[href^='/edit']").exists()).toBe(false)
+  expect(wrapper.find("a[href^='/api/data']").exists()).toBe(false)
+  expect(wrapper.find("a[href*='format=']").exists()).toBe(false)
+  expect(wrapper.findComponent({ name: "RegistryVocabularies" }).exists()).toBe(false)
+  expect(fetch).not.toHaveBeenCalled()
+  expect(collection.definition.en).toBe("First paragraph\nSecond paragraph")
+})
+
+it("restores and switches metadata tabs while preserving the collection URL", async () => {
+  const props = { sources, endpoint: sources[0].endpoint, uri: collectionRegistries[1].uri }
+  const query = new URLSearchParams({ endpoint: props.endpoint, uri: props.uri }).toString()
+  window.history.replaceState(null, "", `/collections?${query}#access`)
+  const wrapper = mount(CollectionsPage, { props })
+  await flushPromises()
+  expect(wrapper.get(".jskos-vue-tabs-header-item-active").text()).toBe("Access")
+
+  await wrapper.findAll(".jskos-vue-tabs-header-item")[2].trigger("click")
+  expect(window.location.hash).toBe("#identifiers")
+  expect(window.location.search).toBe(`?${query}`)
+
+  window.location.hash = "#about"
+  window.dispatchEvent(new Event("hashchange"))
+  await flushPromises()
+  expect(wrapper.get(".jskos-vue-tabs-header-item-active").text()).toBe("About")
+})
+
+it.each(["terminologies", "quality"])("falls back to About for an unavailable external tab: %s", async tab => {
+  const props = { sources, endpoint: sources[0].endpoint, uri: collectionRegistries[1].uri }
+  window.history.replaceState(null, "", `/collections?${new URLSearchParams({ endpoint: props.endpoint, uri: props.uri })}#${tab}`)
+  const wrapper = mount(CollectionsPage, { props, global: { provide: { header: { editAccess: ref("allowed") } } } })
+  await flushPromises()
+  expect(wrapper.get(".jskos-vue-tabs-header-item-active").text()).toBe("About")
+  expect(window.location.hash).toBe("#about")
+  expect(fetch).not.toHaveBeenCalled()
 })

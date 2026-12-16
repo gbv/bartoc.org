@@ -1,6 +1,8 @@
 <template>
-  <h1>Terminology Collections</h1>
-  <p>
+  <h1 v-if="!uri">
+    Terminology Collections
+  </h1>
+  <p v-if="!uri">
     BARTOC can access lists of terminologies from selected
     <a href="/registries">terminology registries</a> and from the following sources.
     Some of them allow to curate your own collection.
@@ -17,12 +19,11 @@
       role="alert">
       Select a configured data source to view this collection.
     </p>
-    <template v-else-if="selectedCollection">
-      <h2>
-        {{ jskos.prefLabel(selectedCollection, { language: "en", fallbackToUri: false }) || selectedCollection.notation?.[0] || selectedCollection.uri }}
-      </h2>
-      <p>{{ selectedCollection.uri }}</p>
-    </template>
+    <ItemPage
+      v-else-if="selectedCollection"
+      :item="selectedCollection"
+      :title="jskos.prefLabel(selectedCollection, { language: 'en', fallbackToUri: false }) || selectedCollection.notation?.[0] || selectedCollection.uri"
+      external-collection />
     <p
       v-else-if="collections !== null"
       role="status">
@@ -76,6 +77,7 @@ import { cdk, addAllProviders } from "cocoda-sdk"
 import jskos from "jskos-tools"
 import BartocLoadingIndicator from "../components/BartocLoadingIndicator.vue"
 import CollectionList from "../components/CollectionList.vue"
+import ItemPage from "./ItemPage.vue"
 
 addAllProviders()
 
