@@ -14,7 +14,7 @@
       <dt>Concept</dt>
       <dd>An unique entry of a terminology</dd>
       <dt>(Terminology) Edition</dt>
-      <dd>An edition of terminology</dd>
+      <dd>An edition of terminology. A terminology can have multiple editions.</dd>
       <dt>(Terminology) Registry</dt>
       <dd>
         A managed set of terminologies. Two specific types of registries exist:
@@ -27,7 +27,15 @@
       </dd>
       <dt>(Terminology) Collection</dt>
       <dd>A set of terminologies from a terminology registry</dd>
+      <dt>(Terminology) Collection</dt>
+      <dd>A set of terminologies from a terminology registry</dd>
+      <dt>(Terminology) Publication</dt>
+      <dd>
+        An individual release of a terminology, identified by a publication identifier, download URL, or service API
+        A terminology and each of its editions can have multiple publications.
+      </dd>
     </dl>
+    <p />
   </section>
 
   <section>
