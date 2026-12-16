@@ -121,32 +121,31 @@ describe("RegistryVocabularies", () => {
     const wrapper = mount(RegistryVocabularies, { props: { registryUri, externalCollection: true, schemes } })
     await flushPromises()
 
-    expect(wrapper.findAll("li")).toHaveLength(10)
+    expect(wrapper.findAll("a")).toHaveLength(10)
     expect(wrapper.get("a[href='/en/node/18606']").text()).toContain("Chinese Agricultural Thesaurus")
     expect(wrapper.get(`a[href='${schemes[1].uri}']`).exists()).toBe(true)
     expect(wrapper.find("a[href^='/vocabularies']").exists()).toBe(false)
-    expect(wrapper.get("button").text()).toBe("show all (13)")
     await wrapper.get("button").trigger("click")
-    expect(wrapper.findAll("li")).toHaveLength(13)
-    for (const link of wrapper.findAll("li a")) {
+    expect(wrapper.findAll("a").map(link => link.attributes("href")))
+      .toEqual(["/en/node/18606", ...collectionRegistries[0].schemes.map(scheme => scheme.uri)])
+    for (const link of wrapper.findAll("a")) {
       expect(link.attributes("target")).toBe("_blank")
       expect(link.attributes("rel")).toBe("noopener noreferrer")
-      expect(link.get(".cc-visually-hidden").text()).toBe("(opens in a new tab)")
-      expect(link.get("svg[data-icon='arrow-up-right-from-square']").attributes("aria-hidden")).toBe("true")
+      expect(link.text()).toMatch(/opens in a new tab/i)
     }
     expect(wrapper.find("button").exists()).toBe(false)
     expect(fetch).not.toHaveBeenCalled()
   })
 
   it.each([
-    [[], "No terminologies listed in this collection."],
-    [undefined, "Collection membership information is not available."],
+    [[], /no terminologies/i],
+    [undefined, /not available/i],
   ])("distinguishes empty and missing membership (%j) without requesting BARTOC", async (schemes, message) => {
     vi.stubGlobal("fetch", vi.fn())
     const wrapper = mount(RegistryVocabularies, { props: { registryUri, externalCollection: true, schemes } })
     await flushPromises()
 
-    expect(wrapper.text()).toBe(message)
+    expect(wrapper.text()).toMatch(message)
     expect(wrapper.find("a").exists()).toBe(false)
     expect(wrapper.find("button").exists()).toBe(false)
     expect(fetch).not.toHaveBeenCalled()

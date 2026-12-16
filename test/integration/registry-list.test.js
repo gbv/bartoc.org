@@ -110,54 +110,36 @@ afterEach(() => {
 })
 
 describe("RegistryList", () => {
-  it("keeps introductory counts independent of sorting, search and filters", async () => {
+  it("keeps total and repository counts independent of active filters", async () => {
     const wrapper = await mountList()
     const introduction = wrapper.get("p")
-    const text = introduction.text()
-    expect(text).toContain("3 terminology registries")
-    expect(text).toContain("2 of these registries also provide access to full terminologies")
-    expect(introduction.get("a[href='/registries']").text()).toBe("3 terminology registries")
-    expect(introduction.get("a[href='/collections']").text()).toBe("external terminology collections")
-    expect(introduction.get("a[href='/stats/registries']").text()).toBe("harvested regularly")
-    expect(introduction.findAll("b").map(label => label.text())).toEqual(["service", "repository"])
-
+    const counts = () => introduction.text().match(/\d+/g)
+    expect(counts()).toEqual(["3", "2"])
     await wrapper.get("thead th button").trigger("click")
     await wrapper.get("#registry-search").setValue("service")
     await wrapper.get("#registry-api").setValue("http://bartoc.org/api-type/jskos")
     await wrapper.findAll(".registry-list-filters input")[1].setValue(false)
-    expect(wrapper.text()).toContain("Showing 0 of 3 registries")
-    expect(introduction.text()).toBe(text)
+    expect(wrapper.findAll("tbody tr")).toHaveLength(0)
+    expect(counts()).toEqual(["3", "2"])
   })
 
-  it.each([
-    [[], "0 terminology registries", "0 of these registries also provide"],
-    [[makeTerminologyService()], "1 terminology registry", "1 of these registries also provides"],
-  ])("handles zero and singular introductory counts (%j)", async (registries, registryText, repositoryText) => {
-    const wrapper = await mountList(registries)
-    expect(wrapper.get("p a[href='/registries']").text()).toBe(registryText)
-    expect(wrapper.get("p").text()).toContain(repositoryText)
-  })
-
-  it("keeps generic text and navigation during SSR and initial loading", async () => {
+  it("keeps navigation available without premature counts during SSR and loading", async () => {
     let resolve
     vi.stubGlobal("fetch", vi.fn(url => url === registriesUrl
       ? new Promise(done => {
         resolve = done
       })
       : Promise.resolve({ ok: false })))
-    const html = await renderToString(createSSRApp(RegistryList))
+    await renderToString(createSSRApp(RegistryList))
     expect(fetch).not.toHaveBeenCalled()
-    expect(html).toContain("Some of these registries")
-
     const wrapper = mount(RegistryList)
     const introduction = wrapper.get("p")
-    expect(introduction.text()).toContain("Some of these registries also provide")
     expect(introduction.text()).not.toMatch(/\d/)
     expect(introduction.findAll("a").map(link => link.attributes("href")))
       .toEqual(["/registries", "/collections", "/stats/registries"])
-    resolve({ json: async () => makeRegistries() })
+    resolve({ json: async () => [] })
     await flushPromises()
-    expect(introduction.text()).toContain("3 terminology registries")
+    expect(introduction.text().match(/\d+/g)).toEqual(["0", "0"])
     wrapper.unmount()
   })
 

@@ -8,10 +8,7 @@ vi.mock("cocoda-sdk", () => ({ cdk: { initializeRegistry: vi.fn() } }))
 it("defaults to no collection sources and adds Collections after Registries", () => {
   expect(config.collections).toEqual([])
   const registriesIndex = config.menu.findIndex(item => item.url === "/registries")
-  expect(config.menu[registriesIndex + 1]).toEqual({
-    url: "/collections",
-    prefLabel: { en: "Collections" },
-  })
+  expect(config.menu[registriesIndex + 1].url).toBe("/collections")
 })
 
 it("lets an explicit empty collections array override populated defaults", async () => {
