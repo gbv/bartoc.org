@@ -496,39 +496,6 @@ const filteredRegistries = computed(() => {
 </script>
 
 <style scoped>
-.registry-list-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--cc-space-sm);
-  margin-bottom: var(--cc-space-md);
-}
-
-.registry-list-search {
-  position: relative;
-  flex: 2 1 20rem;
-  max-width: 24rem;
-  min-width: 0;
-}
-
-.registry-list-search .cc-form-control {
-  padding-inline-start: var(--cc-space-xl);
-}
-
-.registry-search-icon {
-  position: absolute;
-  top: 50%;
-  inset-inline-start: var(--cc-space-sm);
-  color: var(--cc-color-muted);
-  pointer-events: none;
-  transform: translateY(-50%);
-}
-
-.registry-api-filter {
-  flex: 1 1 14rem;
-  max-width: 16rem;
-  min-width: 0;
-}
-
 .registry-list-filters {
   display: flex;
   flex-wrap: wrap;
