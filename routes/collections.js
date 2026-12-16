@@ -10,6 +10,7 @@ export default function createCollectionsRoute({ sources = [], render }) {
     vuePageProps: {
       sources,
       endpoint: typeof req.query.endpoint === "string" ? req.query.endpoint : "",
+      uri: typeof req.query.uri === "string" ? req.query.uri : "",
     },
   }).catch(next))
 

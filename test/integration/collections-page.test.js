@@ -157,3 +157,93 @@ it.each(["success", "failure"])("ignores outdated %s responses after changing so
   const link = wrapper.get("tbody a").attributes("href")
   expect(new URL(link, window.location.origin).searchParams.get("endpoint")).toBe(sources[1].endpoint)
 })
+
+it("follows collection and back links using the same source and exact collection URI", async () => {
+  const list = mount(CollectionsPage, { props: { sources, endpoint: sources[0].endpoint } })
+  await flushPromises()
+  const url = new URL(list.get("tbody a").attributes("href"), window.location.origin)
+  list.unmount()
+
+  const props = { sources, ...Object.fromEntries(url.searchParams) }
+  const detail = mount(CollectionsPage, { props })
+  expect(detail.find("table").exists()).toBe(false)
+  await flushPromises()
+  expect(detail.get("h2").text()).toBe("Alpha Science")
+  expect(detail.text()).toContain(collectionRegistries[1].uri)
+  expect(detail.find("input[type='search']").exists()).toBe(false)
+  const back = detail.get("a[href^='/collections']")
+  expect(back.text()).toBe("Back to collections")
+  const backUrl = new URL(back.attributes("href"), window.location.origin)
+  expect(backUrl.searchParams.get("endpoint")).toBe(sources[0].endpoint)
+  expect(backUrl.searchParams.has("uri")).toBe(false)
+  detail.unmount()
+
+  const restored = mount(CollectionsPage, { props: { sources, ...Object.fromEntries(backUrl.searchParams) } })
+  await flushPromises()
+  expect(restored.findAll("tbody tr")).toHaveLength(4)
+  expect(restored.get("select").element.value).toBe("0")
+})
+
+it("reports unknown URIs without normalizing or guessing a match", async () => {
+  const wrapper = mount(CollectionsPage, { props: {
+    sources, endpoint: sources[0].endpoint, uri: `${collectionRegistries[1].uri}/`,
+  } })
+  await flushPromises()
+  expect(wrapper.text()).toContain("Collection not found in the selected source.")
+  expect(wrapper.find("h2").exists()).toBe(false)
+  expect(wrapper.find("table").exists()).toBe(false)
+})
+
+it.each(["", "https://unconfigured.example/collections/"])(
+  "does not request collection data without a configured endpoint: %j",
+  async endpoint => {
+    const wrapper = mount(CollectionsPage, { props: { sources, endpoint, uri: collectionRegistries[1].uri } })
+    await flushPromises()
+    expect(cdk.initializeRegistry).not.toHaveBeenCalled()
+    expect(wrapper.get("[role='alert']").text()).toContain("Select a configured data source")
+    expect(wrapper.get("a[href='/collections']").text()).toBe("Back to collections")
+    expect(wrapper.find("h2").exists()).toBe(false)
+  },
+)
+
+it("preserves loading and failure feedback for a direct collection link", async () => {
+  let reject
+  provider.getRegistries.mockReturnValue(new Promise((_resolve, fail) => {
+    reject = fail
+  }))
+  const wrapper = mount(CollectionsPage, { props: { sources, endpoint: sources[0].endpoint, uri: collectionRegistries[1].uri } })
+  await flushPromises()
+  expect(wrapper.get("[role='status']").text()).toContain("Loading collections…")
+  expect(wrapper.text()).not.toContain("Collection not found")
+  reject(new Error("Service unavailable"))
+  await flushPromises()
+  expect(wrapper.get("[role='alert']").text()).toContain("Service unavailable")
+  expect(wrapper.find("[role='status']").exists()).toBe(false)
+  expect(wrapper.text()).not.toContain("Collection not found")
+})
+
+it("hydrates a direct collection link before resolving the collection in the browser", async () => {
+  const props = { sources, endpoint: sources[0].endpoint, uri: collectionRegistries[1].uri }
+  const container = document.createElement("div")
+  container.innerHTML = await renderToString(createSSRApp(CollectionsPage, props))
+  expect(cdk.initializeRegistry).not.toHaveBeenCalled()
+  const heading = container.querySelector("h1")
+  const back = container.querySelector("a[href^='/collections']")
+  const warn = vi.spyOn(console, "warn")
+  const error = vi.spyOn(console, "error")
+  const app = createSSRApp(CollectionsPage, props)
+  try {
+    app.mount(container)
+    expect(container.querySelector("h1")).toBe(heading)
+    expect(container.querySelector("a[href^='/collections']")).toBe(back)
+    await flushPromises()
+    expect(container.querySelector("h2").textContent).toBe("Alpha Science")
+    expect(provider.getRegistries).toHaveBeenCalledTimes(1)
+    expect(warn).not.toHaveBeenCalled()
+    expect(error).not.toHaveBeenCalled()
+  } finally {
+    app.unmount()
+    warn.mockRestore()
+    error.mockRestore()
+  }
+})

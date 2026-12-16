@@ -5,9 +5,30 @@
     <a href="/registries">terminology registries</a> and from the following sources.
     Some of them allow to curate your own collection.
   </p>
+  <p v-if="uri">
+    <a :href="collectionsUrl">Back to collections</a>
+  </p>
   <p v-if="!sources.length">
     <em>No collection sources have been configured!</em>
   </p>
+  <template v-else-if="uri">
+    <p
+      v-if="selectedIndex < 0"
+      role="alert">
+      Select a configured data source to view this collection.
+    </p>
+    <template v-else-if="selectedCollection">
+      <h2>
+        {{ jskos.prefLabel(selectedCollection, { language: "en", fallbackToUri: false }) || selectedCollection.notation?.[0] || selectedCollection.uri }}
+      </h2>
+      <p>{{ selectedCollection.uri }}</p>
+    </template>
+    <p
+      v-else-if="collections !== null"
+      role="status">
+      Collection not found in the selected source.
+    </p>
+  </template>
   <CollectionList
     v-else
     :collections="collections"
@@ -50,12 +71,11 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { cdk, addAllProviders } from "cocoda-sdk"
 import jskos from "jskos-tools"
 import BartocLoadingIndicator from "../components/BartocLoadingIndicator.vue"
 import CollectionList from "../components/CollectionList.vue"
-import { applyTs4NfdiWorkaround } from "../utils/collectionProvider.js"
 
 addAllProviders()
 
@@ -64,6 +84,7 @@ defineOptions({ name: "CollectionsPage" })
 const props = defineProps({
   sources: { type: Array, default: () => [] },
   endpoint: { type: String, default: "" },
+  uri: { type: String, default: "" },
 })
 
 // Resolve the URL against configured sources during SSR and hydration.
@@ -72,6 +93,13 @@ const collections = ref(null)
 const loading = ref(false)
 const error = ref("")
 let requestId = 0
+
+// Collection links use the records already loaded for the selected source.
+const selectedCollection = computed(() => collections.value?.find(collection => collection.uri === props.uri))
+const collectionsUrl = computed(() => {
+  const endpoint = sourceUrl(props.sources[selectedIndex.value])
+  return endpoint ? `/collections?${new URLSearchParams({ endpoint })}` : "/collections"
+})
 
 // External requests start only after hydration. Ignore results after unmounting.
 onMounted(loadCollections)
@@ -93,7 +121,6 @@ async function loadCollections() {
       throw new Error("This source does not support loading collections.")
     }
     const provider = cdk.initializeRegistry(source)
-    applyTs4NfdiWorkaround(provider, source)
     await provider.init()
     if (request !== requestId) {
       return

@@ -17,8 +17,9 @@
           for="registry-search"
           class="cc-visually-hidden">Search registries</label>
         <font-awesome-icon
-          icon="magnifying-glass"
+          :icon="faMagnifyingGlass"
           class="registry-search-icon"
+          style="width: var(--cc-font-size-sm); height: var(--cc-font-size-sm)"
           aria-hidden="true" />
         <input
           id="registry-search"
@@ -152,7 +153,7 @@
                 :href="registry.url"
                 class="registry-homepage-link"
                 :aria-label="`${registryLabel(registry)} homepage`"
-                title="Homepage"><font-awesome-icon icon="arrow-up-right-from-square" /></a>
+                title="Homepage"><font-awesome-icon :icon="faArrowUpRightFromSquare" /></a>
               <span
                 v-if="registryDescription(registry)"
                 :id="`registry-description-${registryIndex}`"
@@ -225,13 +226,10 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue"
-import { library } from "@fortawesome/fontawesome-svg-core"
 import { faArrowUpRightFromSquare, faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome"
 import { Arrow } from "jskos-vue"
 import BartocLoadingIndicator from "./BartocLoadingIndicator.vue"
-
-library.add(faArrowUpRightFromSquare, faMagnifyingGlass)
 
 // Shared table settings.
 const fullRepositoryType = "http://bartoc.org/full-repository"
@@ -515,7 +513,6 @@ const filteredRegistries = computed(() => {
   top: 50%;
   inset-inline-start: var(--cc-space-sm);
   color: var(--cc-color-muted);
-  font-size: var(--cc-font-size-sm);
   pointer-events: none;
   transform: translateY(-50%);
 }
