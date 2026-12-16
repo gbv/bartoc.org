@@ -19,7 +19,12 @@ const sources = [
 let provider
 enableAutoUnmount(afterEach)
 beforeEach(() => {
-  provider = { init: vi.fn().mockResolvedValue(), has: { registries: true }, getRegistries: vi.fn().mockResolvedValue(collectionRegistries) }
+  provider = {
+    init: vi.fn().mockResolvedValue(),
+    has: { registries: true },
+    getRegistries: vi.fn().mockResolvedValue(collectionRegistries),
+    getRegistry: vi.fn().mockResolvedValue(collectionRegistries[1]),
+  }
   cdk.initializeRegistry.mockReset().mockReturnValue(provider)
 })
 
@@ -102,6 +107,7 @@ it("loads the configured URL source after mounting, keeping SSR independent of r
   expect(wrapper.findAll("tbody tr")).toHaveLength(4)
   expect(wrapper.text()).not.toContain("Loading collections…")
   expect(wrapper.get("input[type='search']").element.disabled).toBe(false)
+  expect(provider.getRegistry).not.toHaveBeenCalled()
 })
 
 it("clears old results while loading another source, then shows an empty result", async () => {
@@ -169,6 +175,8 @@ it("follows collection and back links using the same source and exact collection
   expect(detail.find("table").exists()).toBe(false)
   await flushPromises()
   expect(detail.get("h2").text()).toBe("Alpha Science")
+  expect(provider.getRegistry).toHaveBeenCalledWith({ registry: { id: props.uri } })
+  expect(provider.getRegistries).toHaveBeenCalledTimes(1)
   expect(detail.text()).toContain(collectionRegistries[1].uri)
   expect(detail.find("input[type='search']").exists()).toBe(false)
   const back = detail.get("a[href^='/collections']")
@@ -184,7 +192,8 @@ it("follows collection and back links using the same source and exact collection
   expect(restored.get("select").element.value).toBe("0")
 })
 
-it("reports unknown URIs without normalizing or guessing a match", async () => {
+it.each([undefined, collectionRegistries[1]])("reports missing or non-matching records as not found: %j", async record => {
+  provider.getRegistry.mockResolvedValue(record)
   const wrapper = mount(CollectionsPage, { props: {
     sources, endpoint: sources[0].endpoint, uri: `${collectionRegistries[1].uri}/`,
   } })
@@ -192,6 +201,16 @@ it("reports unknown URIs without normalizing or guessing a match", async () => {
   expect(wrapper.text()).toContain("Collection not found in the selected source.")
   expect(wrapper.find("h2").exists()).toBe(false)
   expect(wrapper.find("table").exists()).toBe(false)
+  expect(provider.getRegistries).not.toHaveBeenCalled()
+})
+
+it("treats a detail response with HTTP 404 as not found", async () => {
+  provider.getRegistry.mockRejectedValue({ response: { status: 404 } })
+  const wrapper = mount(CollectionsPage, { props: { sources, endpoint: sources[0].endpoint, uri: collectionRegistries[1].uri } })
+  await flushPromises()
+  expect(wrapper.text()).toContain("Collection not found in the selected source.")
+  expect(wrapper.find("[role='alert']").exists()).toBe(false)
+  expect(provider.getRegistries).not.toHaveBeenCalled()
 })
 
 it.each(["", "https://unconfigured.example/collections/"])(
@@ -208,7 +227,7 @@ it.each(["", "https://unconfigured.example/collections/"])(
 
 it("preserves loading and failure feedback for a direct collection link", async () => {
   let reject
-  provider.getRegistries.mockReturnValue(new Promise((_resolve, fail) => {
+  provider.getRegistry.mockReturnValue(new Promise((_resolve, fail) => {
     reject = fail
   }))
   const wrapper = mount(CollectionsPage, { props: { sources, endpoint: sources[0].endpoint, uri: collectionRegistries[1].uri } })
@@ -238,7 +257,8 @@ it("hydrates a direct collection link before resolving the collection in the bro
     expect(container.querySelector("a[href^='/collections']")).toBe(back)
     await flushPromises()
     expect(container.querySelector("h2").textContent).toBe("Alpha Science")
-    expect(provider.getRegistries).toHaveBeenCalledTimes(1)
+    expect(provider.getRegistry).toHaveBeenCalledWith({ registry: { id: props.uri } })
+    expect(provider.getRegistries).not.toHaveBeenCalled()
     expect(warn).not.toHaveBeenCalled()
     expect(error).not.toHaveBeenCalled()
   } finally {

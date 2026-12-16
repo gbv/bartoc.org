@@ -111,7 +111,7 @@ const rows = computed(() => (props.collections || []).map(collection => {
     uri: collection.uri,
     href: `/collections?${new URLSearchParams({ endpoint: props.endpoint, uri: collection.uri })}`,
     name,
-    description: description.join(" "),
+    description: Array.isArray(description) ? description.join(" ") : description,
     // Missing membership is unknown; an explicitly empty list has zero members.
     count: Array.isArray(collection.schemes) ? collection.schemes.length : null,
     searchText: [name, ...Object.values(collection.prefLabel || {}),
@@ -146,38 +146,6 @@ function sortBy(column) {
 <style scoped>
 .collection-list {
   --jskos-vue-arrow-color: var(--cc-color-muted);
-}
-
-.collection-list-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--cc-space-sm);
-}
-
-.collection-list-search {
-  position: relative;
-  flex: 2 1 20rem;
-  max-width: 24rem;
-  min-width: 0;
-}
-
-.collection-list-search input {
-  padding-inline-start: var(--cc-space-xl);
-}
-
-.collection-search-icon {
-  position: absolute;
-  top: 50%;
-  inset-inline-start: var(--cc-space-sm);
-  color: var(--cc-color-muted);
-  pointer-events: none;
-  transform: translateY(-50%);
-}
-
-.collection-list-source {
-  flex: 1 1 14rem;
-  max-width: 16rem;
-  min-width: 0;
 }
 
 .collection-list-results {

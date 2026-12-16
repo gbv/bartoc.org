@@ -4,6 +4,39 @@ body {
   flex-direction: column;
 }
 
+/* Style the server-rendered collection toolbar before Vite loads its modules. */
+.collection-list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cc-space-sm);
+}
+
+.collection-list-search {
+  position: relative;
+  flex: 2 1 20rem;
+  max-width: 24rem;
+  min-width: 0;
+}
+
+.collection-list-search input {
+  padding-inline-start: var(--cc-space-xl);
+}
+
+.collection-search-icon {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: var(--cc-space-sm);
+  color: var(--cc-color-muted);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.collection-list-source {
+  flex: 1 1 14rem;
+  max-width: 16rem;
+  min-width: 0;
+}
+
 #app {
   flex: 1 0 auto;
   display: flex;

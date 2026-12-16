@@ -30,6 +30,13 @@ it("uses another language, notation or URI when labels are missing", () => {
   expect(wrapper.get("tbody a").attributes("title")).toBeUndefined()
 })
 
+it("also displays descriptions returned as strings by MOD", () => {
+  const wrapper = mountList([{ uri: "collection:example", definition: { en: "A collection description." } }])
+  const link = wrapper.get("tbody a")
+  expect(link.attributes("title")).toBe("A collection description.")
+  expect(wrapper.get(`#${link.attributes("aria-describedby")}`).text()).toBe("A collection description.")
+})
+
 it("encodes endpoint and collection URI in the links", () => {
   const wrapper = mountList()
   const url = new URL(wrapper.get("tbody a").attributes("href"), "http://localhost")

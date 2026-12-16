@@ -94,7 +94,7 @@ const loading = ref(false)
 const error = ref("")
 let requestId = 0
 
-// Collection links use the records already loaded for the selected source.
+// Only display a record whose URI exactly matches the requested collection.
 const selectedCollection = computed(() => collections.value?.find(collection => collection.uri === props.uri))
 const collectionsUrl = computed(() => {
   const endpoint = sourceUrl(props.sources[selectedIndex.value])
@@ -125,10 +125,13 @@ async function loadCollections() {
     if (request !== requestId) {
       return
     }
-    if (!provider.has.registries) {
+    if (!provider.has.registries || (props.uri && typeof provider.getRegistry !== "function")) {
       throw new Error("This source does not support loading collections.")
     }
-    const result = await provider.getRegistries()
+    // Keep the same result shape for list and single-record requests.
+    const result = props.uri
+      ? [await provider.getRegistry({ registry: { id: props.uri } })].filter(Boolean)
+      : await provider.getRegistries()
     if (!Array.isArray(result)) {
       throw new Error("The source returned invalid collection data.")
     }
@@ -138,7 +141,11 @@ async function loadCollections() {
     }
   } catch (e) {
     if (request === requestId) {
-      error.value = `Could not load collections. ${e.message}`
+      if (props.uri && e.response?.status === 404) {
+        collections.value = []
+      } else {
+        error.value = `Could not load collections. ${e.message}`
+      }
     }
   } finally {
     if (request === requestId) {
