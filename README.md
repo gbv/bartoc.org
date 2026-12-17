@@ -148,6 +148,12 @@ using Cocoda SDK's `getRegistry({ registry: { id: uri } })`:
 "Back to collections" keeps the selected endpoint and removes the collection URI
 and tab hash.
 
+The "In Collection" row on terminology pages shows external collections whose
+members exactly match the terminology's primary URI or alternative identifiers.
+Collections are retrieved in the browser when the Access tab is first activated.
+Results may be incomplete if sources are unavailable or external identifiers do
+not match BARTOC identifiers.
+
 ### jskos-server
 
 To be able to use the full functionality of BARTOC, your jskos-server installation must allow concept schemes to be written via the API, e.g.:
