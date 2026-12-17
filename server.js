@@ -9,6 +9,7 @@ import {
   rdfSerialize,
 } from "./src/rdf.js"
 import { canonicalItemCopy } from "./src/itemSerialization.js"
+import { publicCollectionSources } from "./src/collectionSources.js"
 import {
   deriveEditionRecord,
   hasValidVersionOf,
@@ -32,6 +33,7 @@ import createCollectionsRoute from "./routes/collections.js"
 const __dirname = new URL(".", import.meta.url).pathname
 
 const backend = config.registry
+const collectionSources = publicCollectionSources(config.collections)
 
 config.log(`Running in ${config.env} mode.`)
 
@@ -166,7 +168,7 @@ app.get("/registries", (req, res, next) => {
   }).catch(next)
 })
 
-app.use(createCollectionsRoute({ sources: config.collections, render: sendVuePage }))
+app.use(createCollectionsRoute({ sources: collectionSources, render: sendVuePage }))
 
 app.get("/software", (req, res, next) => sendVuePage(req, res, {
   title: "Software",
@@ -637,6 +639,7 @@ async function sendItem (
             ...(vuePage === "terminology" && {
               nkosTypes,
               derivedFields,
+              collectionSources,
             }),
           },
         }),

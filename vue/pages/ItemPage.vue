@@ -61,7 +61,10 @@
       title="Access">
       <ItemAccess
         :item="item"
-        :is-registry="isRegistry" />
+        :is-registry="isRegistry"
+        :external-collection="externalCollection"
+        :collection-sources="collectionSources"
+        :active="tabs[activeTab] === 'access'" />
     </Tab>
 
     <Tab title="Identifiers">
@@ -166,6 +169,10 @@ const props = defineProps({
   externalCollection: {
     type: Boolean,
     default: false,
+  },
+  collectionSources: {
+    type: Array,
+    default: () => [],
   },
 })
 
