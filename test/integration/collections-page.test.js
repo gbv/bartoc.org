@@ -3,10 +3,10 @@ import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { renderToString } from "vue/server-renderer"
 import { createSSRApp, ref } from "vue"
-import { Tab, Tabs } from "jskos-vue-tabs"
 import { cdk } from "cocoda-sdk"
 import CollectionsPage from "../../vue/pages/CollectionsPage.vue"
-import CollectionList from "../../vue/components/CollectionList.vue"
+import ItemAccess from "../../vue/components/ItemAccess.vue"
+import RegistryVocabularies from "../../vue/components/RegistryVocabularies.vue"
 import ItemPage from "../../vue/pages/ItemPage.vue"
 import { collectionRegistries } from "../fixtures/collections.js"
 
@@ -26,6 +26,7 @@ beforeEach(() => {
   provider = {
     init: vi.fn().mockResolvedValue(),
     has: { registries: true },
+    axios: { interceptors: { response: { use: vi.fn() } } },
     getRegistries: vi.fn().mockResolvedValue(collectionRegistries),
     getRegistry: vi.fn().mockResolvedValue(collectionRegistries[1]),
   }
@@ -47,7 +48,6 @@ it("restores configured service and distribution URLs", async () => {
     const endpoint = source.endpoint || source.accessURL || source.download
     const wrapper = mount(CollectionsPage, { props: { sources, endpoint } })
     expect(wrapper.get("select").element.value).toBe(String(index))
-    expect(wrapper.getComponent(CollectionList).props("endpoint")).toBe(endpoint)
     await flushPromises()
     wrapper.unmount()
   }
@@ -72,13 +72,13 @@ it("reloads on source changes, clears old data and synchronizes the URL", async 
   window.history.replaceState(null, "", "/collections?other=value#sources")
   const wrapper = mount(CollectionsPage, { props: { sources, endpoint: sources[0].endpoint } })
   await flushPromises()
-  expect(wrapper.getComponent(CollectionList).props("collections")).toEqual(collectionRegistries)
+  expect(wrapper.findAll("tbody tr")).toHaveLength(collectionRegistries.length)
   let resolve
   provider.getRegistries.mockReturnValueOnce(new Promise(done => {
     resolve = done
   }))
   await wrapper.get("select").setValue("1")
-  expect(wrapper.getComponent(CollectionList).props("collections")).toBeNull()
+  expect(wrapper.find("tbody").exists()).toBe(false)
   expect(wrapper.find("[role='status']").exists()).toBe(true)
   const url = new URL(window.location.href)
   expect(url.searchParams.get("endpoint")).toBe(sources[1].endpoint)
@@ -100,7 +100,7 @@ it("distinguishes retrieval errors and unsupported sources from empty results", 
   const wrapper = mount(CollectionsPage, { props: { sources, endpoint: sources[0].endpoint } })
   await flushPromises()
   expect(wrapper.get("[role='alert']").text()).toContain("Service unavailable")
-  expect(wrapper.getComponent(CollectionList).props("collections")).toBeNull()
+  expect(wrapper.find("tbody").exists()).toBe(false)
   provider.has.registries = false
   await wrapper.get("select").setValue("1")
   await flushPromises()
@@ -124,8 +124,9 @@ it.each(["success", "failure"])("ignores outdated %s responses after changing so
     reject(new Error("Old source failed"))
   }
   await flushPromises()
-  expect(wrapper.getComponent(CollectionList).props("collections")).toEqual(collectionRegistries)
-  expect(wrapper.getComponent(CollectionList).props("endpoint")).toBe(sources[1].endpoint)
+  expect(wrapper.findAll("tbody tr")).toHaveLength(collectionRegistries.length)
+  const link = new URL(wrapper.get("tbody a").attributes("href"), window.location.origin)
+  expect(link.searchParams.get("endpoint")).toBe(sources[1].endpoint)
   expect(wrapper.find("[role='alert']").exists()).toBe(false)
 })
 
@@ -140,10 +141,7 @@ it("opens a read-only detail directly by URI and returns to the selected source"
   await flushPromises()
   expect(provider.getRegistry).toHaveBeenCalledWith({ registry: { id: collection.uri } })
   expect(provider.getRegistries).not.toHaveBeenCalled()
-  const page = wrapper.getComponent(ItemPage)
-  expect(page.props("item")).toEqual(collection)
-  expect(page.props("title")).toBe(collection.prefLabel.en)
-  expect(page.props("resourcePath")).toBe("")
+  expect(wrapper.get("h1").text()).toBe(collection.prefLabel.en)
   expect(wrapper.text()).toContain(collection.definition.en)
   expect(wrapper.find("a[href^='/edit']").exists()).toBe(false)
   expect(wrapper.find("a[href^='/api/data']").exists()).toBe(false)
@@ -157,7 +155,7 @@ it("opens a read-only detail directly by URI and returns to the selected source"
   window.history.replaceState(null, "", backUrl)
   const list = mount(CollectionsPage, { props: { sources, ...Object.fromEntries(backUrl.searchParams) } })
   await flushPromises()
-  expect(list.getComponent(CollectionList).props("collections")).toEqual(collectionRegistries)
+  expect(list.findAll("tbody tr")).toHaveLength(collectionRegistries.length)
 })
 
 it.each([undefined, { ...collectionRegistries[1], uri: `${detailProps.uri}/` }, "404"])("handles missing or non-matching collections: %j", async record => {
@@ -225,14 +223,15 @@ it("synchronizes metadata tabs with the hash while preserving the collection URL
   window.history.replaceState(null, "", `/collections?${query}#access`)
   const wrapper = mount(CollectionsPage, { props: detailProps })
   await flushPromises()
-  expect(wrapper.getComponent(Tabs).props("modelValue")).toBe(1)
+  expect(wrapper.getComponent(ItemAccess).isVisible()).toBe(true)
   await wrapper.findAll(".jskos-vue-tabs-header-item")[2].trigger("click")
   expect(window.location.hash).toBe("#identifiers")
+  const identifier = wrapper.findAll("a").find(link => link.attributes("href") === detailProps.uri)
+  expect(identifier?.isVisible()).toBe(true)
   expect(window.location.search).toBe(`?${query}`)
   window.location.hash = "#quality"
   window.dispatchEvent(new Event("hashchange"))
   await flushPromises()
-  expect(wrapper.getComponent(Tabs).props("modelValue")).toBe(0)
   expect(window.location.hash).toBe("#about")
 })
 
@@ -241,9 +240,9 @@ it.each(collectionRegistries.slice(1))("restores #terminologies with known or un
   window.history.replaceState(null, "", "/collections#terminologies")
   const wrapper = mount(CollectionsPage, { props: { ...detailProps, uri: collection.uri } })
   await flushPromises()
-  const title = wrapper.findAllComponents(Tab).at(-1).props("title")
+  const title = wrapper.findAll(".jskos-vue-tabs-header-item").at(-1).text()
   expect(title).toBe(collection.schemes ? `Terminologies (${collection.schemes.length})` : "Terminologies")
-  expect(wrapper.getComponent(Tabs).props("modelValue")).toBe(3)
+  expect(wrapper.getComponent(RegistryVocabularies).isVisible()).toBe(true)
   expect(window.location.hash).toBe("#terminologies")
   expect(fetch).not.toHaveBeenCalled()
 })

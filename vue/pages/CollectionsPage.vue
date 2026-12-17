@@ -73,13 +73,11 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
-import { cdk, addAllProviders } from "cocoda-sdk"
 import jskos from "jskos-tools"
 import BartocLoadingIndicator from "../components/BartocLoadingIndicator.vue"
 import CollectionList from "../components/CollectionList.vue"
 import ItemPage from "./ItemPage.vue"
-
-addAllProviders()
+import { loadCollections as retrieveCollections } from "../utils/loadCollections.js"
 
 defineOptions({ name: "CollectionsPage" })
 
@@ -119,24 +117,7 @@ async function loadCollections() {
 
   loading.value = true
   try {
-    if (!source.api || !source.endpoint) {
-      throw new Error("This source does not support loading collections.")
-    }
-    const provider = cdk.initializeRegistry(source)
-    await provider.init()
-    if (request !== requestId) {
-      return
-    }
-    if (!provider.has.registries || (props.uri && typeof provider.getRegistry !== "function")) {
-      throw new Error("This source does not support loading collections.")
-    }
-    // Keep the same result shape for list and single-record requests.
-    const result = props.uri
-      ? [await provider.getRegistry({ registry: { id: props.uri } })].filter(Boolean)
-      : await provider.getRegistries()
-    if (!Array.isArray(result)) {
-      throw new Error("The source returned invalid collection data.")
-    }
+    const result = await retrieveCollections(source, props.uri)
     // A previous source can finish after the currently selected source.
     if (request === requestId) {
       collections.value = result
