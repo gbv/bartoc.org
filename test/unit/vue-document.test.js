@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest"
 import { JSDOM } from "jsdom"
+import { execFile } from "node:child_process"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { fileURLToPath } from "node:url"
+import { promisify } from "node:util"
+import { pageFiles } from "../../vue/pages/pageFiles.js"
 
 vi.mock("../../config/index.js", () => ({ default: {} }))
 
@@ -86,4 +93,27 @@ describe("Vue document", () => {
       html: pageHtml,
     })).toThrow("Vite manifest is missing the vue/main.js entry")
   })
+
+  it("resolves every SSR page using the actual production build manifest", async () => {
+    const outDir = await mkdtemp(join(tmpdir(), "bartoc-client-build-"))
+    try {
+      await promisify(execFile)(process.execPath, [
+        fileURLToPath(new URL("../../node_modules/vite/bin/vite.js", import.meta.url)),
+        "build", "--outDir", outDir, "--emptyOutDir",
+      ], {
+        cwd: fileURLToPath(new URL("../../", import.meta.url)),
+        env: { ...process.env, NODE_ENV: "production" },
+      })
+      const manifest = JSON.parse(await readFile(join(outDir, ".vite/manifest.json"), "utf8"))
+      for (const page of Object.keys(pageFiles)) {
+        expect(() => renderVueDocument({
+          config: { name: "BARTOC", env: "production", vue: { assetPrefix: "/dist/", manifest } },
+          state: { page },
+          html: pageHtml,
+        }), page).not.toThrow()
+      }
+    } finally {
+      await rm(outDir, { recursive: true, force: true })
+    }
+  }, 30000)
 })

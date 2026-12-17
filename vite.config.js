@@ -1,5 +1,6 @@
 import { defineConfig } from "vite"
 import vue from "@vitejs/plugin-vue"
+import { pageFiles } from "./vue/pages/pageFiles.js"
 
 // https://vitejs.dev/config/
 export default defineConfig(({ command }) => ({
@@ -9,7 +10,11 @@ export default defineConfig(({ command }) => ({
   build: {
     manifest: true,
     rollupOptions: {
-      input: "/vue/main.js",
+      // SSR resolves pages by source path, even when another page imports them.
+      input: [
+        "/vue/main.js",
+        ...new Set(Object.values(pageFiles).map(file => `/vue/pages/${file}`)),
+      ],
     },
   },
 }))
