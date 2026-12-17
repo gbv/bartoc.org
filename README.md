@@ -145,9 +145,6 @@ using Cocoda SDK's `getRegistry({ registry: { id: uri } })`:
 /collections?endpoint=<encoded-source-url>&uri=<encoded-collection-uri>
 ```
 
-"Back to collections" keeps the selected endpoint and removes the collection URI
-and tab hash.
-
 The "In Collection" row on terminology pages shows external collections whose
 members exactly match the terminology's primary URI or alternative identifiers.
 Collections are retrieved in the browser when the Access tab is first activated.

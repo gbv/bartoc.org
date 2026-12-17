@@ -19,11 +19,6 @@
           class="cc-form-control"
           placeholder="Search collections…">
       </div>
-      <div
-        v-if="$slots.source"
-        class="collection-list-source">
-        <slot name="source" />
-      </div>
     </div>
     <div
       v-if="collections !== null"

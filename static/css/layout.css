@@ -6,10 +6,19 @@ body {
 
 /* Style server-rendered toolbars before Vite loads their component modules. */
 .registry-list-controls,
-.collection-list-controls {
+.collection-list-controls,
+.collections-source-controls {
   display: flex;
   flex-wrap: wrap;
   gap: var(--cc-space-sm);
+}
+
+.collections-source-controls {
+  align-items: center;
+}
+
+.collections-source-controls label {
+  margin-bottom: 0;
 }
 
 .registry-list-controls {

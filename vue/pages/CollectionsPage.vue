@@ -1,14 +1,37 @@
 <template>
-  <h1 v-if="!uri">
+  <h1>
     Terminology Collections
   </h1>
+  <p
+    v-if="sources.length"
+    class="collections-source-controls">
+    <label for="collection-source">Data source</label>
+    <select
+      id="collection-source"
+      v-model="selectedIndex"
+      class="cc-form-control collection-list-source"
+      @change="changeSource">
+      <option :value="-1">
+        Select a source
+      </option>
+      <option
+        v-for="(source, index) in sources"
+        :key="index"
+        :value="index"
+        :title="sourceUrl(source)">
+        {{ jskos.prefLabel(source, { fallbackToUri: false }) || sourceUrl(source) }}
+      </option>
+    </select>
+    <a
+      v-if="uri"
+      :href="collectionsUrl">
+      Collection list
+    </a>
+  </p>
   <p v-if="!uri">
     BARTOC can access lists of terminologies from selected
-    <a href="/registries">terminology registries</a> and from the following sources.
+    <a href="/registries">terminology registries</a> and from external sources.
     Some of them allow to curate your own collection.
-  </p>
-  <p v-if="uri">
-    <a :href="collectionsUrl">Back to collections</a>
   </p>
   <p v-if="!sources.length">
     <em>No collection sources have been configured!</em>
@@ -33,29 +56,7 @@
   <CollectionList
     v-else
     :collections="collections"
-    :endpoint="sourceUrl(sources[selectedIndex]) || ''">
-    <template #source>
-      <label
-        for="collection-source"
-        class="cc-visually-hidden">Data source</label>
-      <select
-        id="collection-source"
-        v-model="selectedIndex"
-        class="cc-form-control"
-        @change="changeSource">
-        <option :value="-1">
-          Select a source
-        </option>
-        <option
-          v-for="(source, index) in sources"
-          :key="index"
-          :value="index"
-          :title="sourceUrl(source)">
-          {{ jskos.prefLabel(source, { fallbackToUri: false }) || sourceUrl(source) }}
-        </option>
-      </select>
-    </template>
-  </CollectionList>
+    :endpoint="sourceUrl(sources[selectedIndex]) || ''" />
   <p
     v-if="loading"
     class="collections-loading"
@@ -144,6 +145,10 @@ function sourceUrl(source) {
 
 // Share the selected source using the same URL convention as the concept browser.
 function changeSource() {
+  if (props.uri) {
+    window.location.assign(collectionsUrl.value)
+    return
+  }
   const url = new URL(window.location.href)
   const endpoint = sourceUrl(props.sources[selectedIndex.value])
   if (endpoint) {

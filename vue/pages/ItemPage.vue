@@ -5,7 +5,9 @@
     :href="`/edit?uri=${encodeURIComponent(item.uri)}`">
     edit
   </a>
-  <h1>{{ title }}</h1>
+  <component :is="externalCollection ? 'h2' : 'h1'">
+    {{ title }}
+  </component>
   <p v-if="isRegistry">
     <template v-if="isFullRepository">
       A {{ item.services?.length ? "service" : "repository" }} that stores terminologies.

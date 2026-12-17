@@ -141,7 +141,7 @@ it("opens a read-only detail directly by URI and returns to the selected source"
   await flushPromises()
   expect(provider.getRegistry).toHaveBeenCalledWith({ registry: { id: collection.uri } })
   expect(provider.getRegistries).not.toHaveBeenCalled()
-  expect(wrapper.get("h1").text()).toBe(collection.prefLabel.en)
+  expect(wrapper.get("h2").text()).toBe(collection.prefLabel.en)
   expect(wrapper.text()).toContain(collection.definition.en)
   expect(wrapper.find("a[href^='/edit']").exists()).toBe(false)
   expect(wrapper.find("a[href^='/api/data']").exists()).toBe(false)
@@ -158,6 +158,23 @@ it("opens a read-only detail directly by URI and returns to the selected source"
   expect(list.findAll("tbody tr")).toHaveLength(collectionRegistries.length)
 })
 
+it("navigates from a detail to the newly selected source's list", async () => {
+  const wrapper = mount(CollectionsPage, { props: detailProps })
+  await flushPromises()
+  const assign = vi.fn()
+  const browser = Object.create(window)
+  Object.defineProperty(browser, "location", { value: { assign } })
+  vi.stubGlobal("window", browser)
+  try {
+    await wrapper.get("select").setValue("1")
+    expect(assign).toHaveBeenCalledWith(`/collections?${new URLSearchParams({ endpoint: sources[1].endpoint })}`)
+    expect(provider.getRegistry).toHaveBeenCalledTimes(1)
+    expect(provider.getRegistries).not.toHaveBeenCalled()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
 it.each([undefined, { ...collectionRegistries[1], uri: `${detailProps.uri}/` }, "404"])("handles missing or non-matching collections: %j", async record => {
   if (record === "404") {
     provider.getRegistry.mockRejectedValue({ response: { status: 404 } })
@@ -171,7 +188,7 @@ it.each([undefined, { ...collectionRegistries[1], uri: `${detailProps.uri}/` }, 
   expect(provider.getRegistries).not.toHaveBeenCalled()
 })
 
-it("keeps Back to collections available during detail loading and errors", async () => {
+it("keeps list navigation available during detail loading and errors", async () => {
   let reject
   provider.getRegistry.mockReturnValue(new Promise((_resolve, fail) => {
     reject = fail
@@ -179,12 +196,12 @@ it("keeps Back to collections available during detail loading and errors", async
   const wrapper = mount(CollectionsPage, { props: detailProps })
   await flushPromises()
   expect(wrapper.find("[role='status']").exists()).toBe(true)
-  const back = wrapper.get("a[href^='/collections']").attributes("href")
+  const sourceUrl = wrapper.get("a[href^='/collections']").attributes("href")
   reject(new Error("Service unavailable"))
   await flushPromises()
   expect(wrapper.get("[role='alert']").text()).toContain("Service unavailable")
   expect(wrapper.find("[role='status']").exists()).toBe(false)
-  expect(wrapper.get("a[href^='/collections']").attributes("href")).toBe(back)
+  expect(wrapper.get("a[href^='/collections']").attributes("href")).toBe(sourceUrl)
 })
 
 it("hydrates without external SSR requests and renders the detail after retrieval", async () => {
@@ -196,19 +213,16 @@ it("hydrates without external SSR requests and renders the detail after retrieva
   await renderToString(createSSRApp(CollectionsPage, { sources, endpoint: detailProps.endpoint }))
   container.innerHTML = await renderToString(createSSRApp(CollectionsPage, detailProps))
   expect(cdk.initializeRegistry).not.toHaveBeenCalled()
-  const back = container.querySelector("a[href^='/collections']")
-  expect(back).not.toBeNull()
   const warn = vi.spyOn(console, "warn")
   const error = vi.spyOn(console, "error")
   const app = createSSRApp(CollectionsPage, detailProps)
   try {
     app.mount(container)
     await flushPromises()
-    expect(container.querySelector("a[href^='/collections']")).toBe(back)
+    expect(container.querySelector("[role='status']")).not.toBeNull()
     resolve(collectionRegistries[1])
     await flushPromises()
     expect(container.textContent).toContain(collectionRegistries[1].prefLabel.en)
-    expect(container.querySelector("a[href^='/collections']")).toBe(back)
     expect(warn).not.toHaveBeenCalled()
     expect(error).not.toHaveBeenCalled()
   } finally {
