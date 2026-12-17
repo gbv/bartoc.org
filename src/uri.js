@@ -14,3 +14,24 @@ export function normalizeUri(value) {
 export function isBartocUri(value) {
   return typeof value === "string" && BARTOC_RECORD_URI.test(value)
 }
+
+/** Allow web, email and internal links without changing stored identifiers. */
+export function safeHref(value) {
+  // Browsers can ignore control characters when interpreting URL protocols.
+  if (typeof value !== "string" || /\p{Cc}/u.test(value)) {
+    return ""
+  }
+  const href = value.trim()
+  // Browsers interpret leading slash/backslash pairs as external navigation.
+  if (/^[/\\]{2}/.test(href)) {
+    return ""
+  }
+  if (/^(\/|[?#]|\.\.?\/)/.test(href)) {
+    return href
+  }
+  try {
+    return ["http:", "https:", "mailto:"].includes(new URL(href).protocol) ? href : ""
+  } catch {
+    return ""
+  }
+}

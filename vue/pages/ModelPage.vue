@@ -27,8 +27,6 @@
       </dd>
       <dt>(Terminology) Collection</dt>
       <dd>A set of terminologies from a terminology registry</dd>
-      <dt>(Terminology) Collection</dt>
-      <dd>A set of terminologies from a terminology registry</dd>
       <dt>(Terminology) Publication</dt>
       <dd>
         An individual release of a terminology, identified by a publication identifier, download URL, or service API

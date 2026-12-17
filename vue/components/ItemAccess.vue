@@ -136,25 +136,99 @@
           <ItemLink :item="terminology" />
         </template>
       </MetadataListRow>
+
+      <MetadataRow
+        v-if="lookupState === 'loading' || lookupState === 'incomplete' || collectionMatches.length"
+        label="In Collection">
+        <ul
+          v-if="collectionMatches.length"
+          class="collection-memberships">
+          <li
+            v-for="{ collection, href } in collectionMatches"
+            :key="href">
+            <a :href="href">{{ jskos.prefLabel(collection, { language: 'en', fallbackToUri: false }) || collection.notation?.[0] || collection.uri }}</a>
+          </li>
+        </ul>
+        <span
+          v-if="lookupState === 'loading'"
+          role="status">
+          <BartocLoadingIndicator size="sm" />
+          Loading collections…
+        </span>
+        <small
+          v-else-if="lookupState === 'incomplete'"
+          class="collection-availability"
+          role="status">Some collection information is unavailable.</small>
+      </MetadataRow>
     </tbody>
   </table>
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, onMounted, ref, watch } from "vue"
+import jskos from "jskos-tools"
+import { findCollections } from "../../src/collectionMembership.js"
+import BartocLoadingIndicator from "./BartocLoadingIndicator.vue"
 import ExternalLink from "./ExternalLink.vue"
 import ItemLink from "./ItemLink.vue"
 import MetadataListRow from "./MetadataListRow.vue"
 import MetadataRow from "./MetadataRow.vue"
 import ServiceLink from "./ServiceLink.vue"
 import { downloadLabel } from "../utils/downloadLabel.js"
+import { loadCollections } from "../utils/loadCollections.js"
 
 defineOptions({ name: "ItemAccess" })
 
 const props = defineProps({
   item: { type: Object, required: true },
   isRegistry: { type: Boolean, default: false },
+  externalCollection: { type: Boolean, default: false },
+  collectionSources: { type: Array, default: () => [] },
+  active: { type: Boolean, default: false },
 })
+
+const lookupState = ref("idle")
+const collectionMatches = ref([])
+
+// Tabs stay mounted while hidden. Start once, after hydration and Access activation.
+onMounted(() => watch(() => props.active, async active => {
+  if (!active || lookupState.value !== "idle" || props.isRegistry ||
+      props.externalCollection || !props.collectionSources.length) {
+    return
+  }
+  lookupState.value = "loading"
+  const results = await Promise.all(props.collectionSources.map(async source => {
+    try {
+      return { source, collections: await loadCollections(source, "", { timeout: 5000 }) }
+    } catch {
+      return { source, collections: null }
+    }
+  }))
+
+  const matches = new Map()
+  let incomplete = false
+  // Keep configured source order, regardless of which request finishes first.
+  for (const { source, collections } of results) {
+    if (!collections) {
+      incomplete = true
+      continue
+    }
+    incomplete ||= collections.some(collection => !Array.isArray(collection?.schemes))
+    const endpoint = source.endpoint || source.accessURL || source.download
+    for (const collection of findCollections(collections, props.item)) {
+      if (typeof collection.uri !== "string" || !collection.uri.trim()) {
+        incomplete = true
+        continue
+      }
+      const href = `/collections?${new URLSearchParams({ endpoint, uri: collection.uri })}`
+      if (!matches.has(href)) {
+        matches.set(href, { collection, href })
+      }
+    }
+  }
+  collectionMatches.value = [...matches.values()]
+  lookupState.value = incomplete ? "incomplete" : "complete"
+}, { immediate: true }))
 
 const downloadDistributions = computed(() =>
   (props.item.distributions || [])
@@ -175,3 +249,15 @@ const address = computed(() => [
 ].map(field => props.item.ADDRESS?.[field]).filter(Boolean))
 
 </script>
+
+<style scoped>
+.collection-memberships {
+  margin-top: 0;
+  padding-left: 0;
+  list-style: none;
+}
+
+.collection-availability {
+  color: var(--cc-color-muted);
+}
+</style>

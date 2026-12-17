@@ -22,9 +22,9 @@ const props = defineProps({
   },
 })
 
-// Show one language tag per source value, including values split into multiple paragraphs.
+// Accept string and array values; show one language tag per source value.
 const paragraphs = computed(() => Object.entries(props.abstract || {}).flatMap(
-  ([language, values]) => (values || []).flatMap((value, valueIndex) =>
+  ([language, values]) => [].concat(values || []).flatMap((value, valueIndex) =>
     String(value).split(/\n+/).map((text, paragraphIndex) => ({
       key: `${language}-${valueIndex}-${paragraphIndex}`,
       language,

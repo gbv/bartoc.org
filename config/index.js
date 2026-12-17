@@ -33,6 +33,8 @@ try {
 const config = defaultsDeep({ env }, configEnv, configUser, configDefault)
 
 config.sparqlExamples = configEnv.sparqlExamples ?? configUser.sparqlExamples ?? configDefault.sparqlExamples
+// Replace the source list as a whole so an empty array can disable collections.
+config.collections = configEnv.collections ?? configUser.collections ?? configDefault.collections
 config.sparql = validateSparqlEndpoint(config.sparql)
 
 // Logging functions

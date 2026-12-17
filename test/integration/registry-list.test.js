@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, it, expect, vi } from "vitest"
 import { flushPromises, mount } from "@vue/test-utils"
+import { createSSRApp } from "vue"
+import { renderToString } from "vue/server-renderer"
 import RegistryList from "../../vue/components/RegistryList.vue"
 
 const catalogType = "http://www.w3.org/ns/dcat#Catalog"
@@ -108,6 +110,39 @@ afterEach(() => {
 })
 
 describe("RegistryList", () => {
+  it("keeps total and repository counts independent of active filters", async () => {
+    const wrapper = await mountList()
+    const introduction = wrapper.get("p")
+    const counts = () => introduction.text().match(/\d+/g)
+    expect(counts()).toEqual(["3", "2"])
+    await wrapper.get("thead th button").trigger("click")
+    await wrapper.get("#registry-search").setValue("service")
+    await wrapper.get("#registry-api").setValue("http://bartoc.org/api-type/jskos")
+    await wrapper.findAll(".registry-list-filters input")[1].setValue(false)
+    expect(wrapper.findAll("tbody tr")).toHaveLength(0)
+    expect(counts()).toEqual(["3", "2"])
+  })
+
+  it("keeps navigation available without premature counts during SSR and loading", async () => {
+    let resolve
+    vi.stubGlobal("fetch", vi.fn(url => url === registriesUrl
+      ? new Promise(done => {
+        resolve = done
+      })
+      : Promise.resolve({ ok: false })))
+    await renderToString(createSSRApp(RegistryList))
+    expect(fetch).not.toHaveBeenCalled()
+    const wrapper = mount(RegistryList)
+    const introduction = wrapper.get("p")
+    expect(introduction.text()).not.toMatch(/\d/)
+    expect(introduction.findAll("a").map(link => link.attributes("href")))
+      .toEqual(["/registries", "/collections", "/stats/registries"])
+    resolve({ json: async () => [] })
+    await flushPromises()
+    expect(introduction.text().match(/\d+/g)).toEqual(["0", "0"])
+    wrapper.unmount()
+  })
+
   it("shows function checkboxes with descriptions and counts", async () => {
     const wrapper = await mountList()
     const checkboxes = wrapper.findAll(".registry-list-filters input[type='checkbox']")
@@ -235,7 +270,6 @@ describe("RegistryList", () => {
     expect(wrapper.get("[role='status']").attributes("aria-label")).toBe(
       "Loading terminology count for Metadata Registry",
     )
-    expect(wrapper.get("[role='status'] .jskos-vue-loadingIndicator").exists()).toBe(true)
 
     expect(fetch).toHaveBeenCalledWith(metadataCountUrl)
   })

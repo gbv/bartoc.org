@@ -61,7 +61,10 @@
       title="Access">
       <ItemAccess
         :item="item"
-        :is-registry="isRegistry" />
+        :is-registry="isRegistry"
+        :external-collection="externalCollection"
+        :collection-sources="collectionSources"
+        :active="tabs[activeTab] === 'access'" />
     </Tab>
 
     <Tab title="Identifiers">
@@ -108,6 +111,8 @@
       :title="registryTerminologiesTitle">
       <RegistryVocabularies
         :registry-uri="item.uri"
+        :external-collection="externalCollection"
+        :schemes="item.schemes"
         @count="registryTerminologyCount = $event" />
     </Tab>
   </Tabs>
@@ -161,6 +166,14 @@ const props = defineProps({
     type: String,
     default: "",
   },
+  externalCollection: {
+    type: Boolean,
+    default: false,
+  },
+  collectionSources: {
+    type: Array,
+    default: () => [],
+  },
 })
 
 const isRegistry = computed(() =>
@@ -195,7 +208,7 @@ const header = inject("header", {})
 // Edit access stays pending until login restoration and the update permission
 // check have both finished. Only allowed editors may load quality findings.
 const editAccess = computed(() => unref(header.editAccess) || "denied")
-const userCanEdit = computed(() => editAccess.value === "allowed")
+const userCanEdit = computed(() => !props.externalCollection && editAccess.value === "allowed")
 // ItemQuality reports its finding count after its live checks and daily report
 // have loaded. A null summary means that this work has not completed yet.
 const qualitySummary = ref(null)
@@ -233,11 +246,14 @@ const tabs = computed(() => isRegistry.value
     ...(qualityTabAvailable.value ? ["quality"] : []),
   ])
 const registryTerminologyCount = ref(null)
-const registryTerminologiesTitle = computed(() =>
-  registryTerminologyCount.value === null
+const registryTerminologiesTitle = computed(() => {
+  const count = props.externalCollection
+    ? (props.item.schemes?.length ?? null)
+    : registryTerminologyCount.value
+  return count === null
     ? "Terminologies"
-    : `Terminologies (${registryTerminologyCount.value} in BARTOC)`,
-)
+    : `Terminologies (${count}${props.externalCollection ? "" : " in BARTOC"})`
+})
 const activeTab = ref(0)
 const ready = ref(false)
 
@@ -290,9 +306,13 @@ const conceptScheme = computed(() => ({
 function syncTabFromHash() {
   const requestedTab = window.location.hash.slice(1)
   // Set this first so #quality is added to tabs before its index is resolved.
-  qualityRequested.value = requestedTab === "quality"
+  qualityRequested.value = !props.externalCollection && requestedTab === "quality"
   const index = tabs.value.indexOf(requestedTab)
   activeTab.value = index === -1 ? 0 : index
+  // External collections only expose their rendered tabs.
+  if (props.externalCollection && requestedTab && index === -1) {
+    window.history.replaceState({}, "", `${window.location.pathname}${window.location.search}#about`)
+  }
 }
 
 function changeTab({ index }) {

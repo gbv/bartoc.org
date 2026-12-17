@@ -118,6 +118,42 @@ To be able to log in, add, and edit vocabularies, you need to setup and configur
 }
 ```
 
+### Collection sources
+
+`collections` is an optional array of JSKOS Service or Distribution objects. It
+defaults to `[]`. For example:
+
+```json
+{
+  "collections": [{
+    "prefLabel": { "en": "TS4NFDI API Gateway" },
+    "api": "http://bartoc.org/api-type/mod",
+    "endpoint": "https://terminology.services.base4nfdi.de/api-gateway/"
+  }]
+}
+```
+
+`/collections` loads collections from configured services in the browser using
+Cocoda SDK. SSR does not request external data. The `endpoint` query parameter
+selects a configured source by its `endpoint`, `accessURL` or `download` URL.
+Unknown URLs are ignored; sources without collection support show an error.
+Without `uri`, the page lists collections from the selected source. The optional
+`uri` query parameter opens an individual collection, retrieved directly by URI
+using Cocoda SDK's `getRegistry({ registry: { id: uri } })`:
+
+```text
+/collections?endpoint=<encoded-source-url>&uri=<encoded-collection-uri>
+```
+
+"Back to collections" keeps the selected endpoint and removes the collection URI
+and tab hash.
+
+The "In Collection" row on terminology pages shows external collections whose
+members exactly match the terminology's primary URI or alternative identifiers.
+Collections are retrieved in the browser when the Access tab is first activated.
+Results may be incomplete if sources are unavailable or external identifiers do
+not match BARTOC identifiers.
+
 ### jskos-server
 
 To be able to use the full functionality of BARTOC, your jskos-server installation must allow concept schemes to be written via the API, e.g.:

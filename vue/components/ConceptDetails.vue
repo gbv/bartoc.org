@@ -3,7 +3,7 @@
     v-if="loading"
     class="cc-concept-loading"
     role="status">
-    <LoadingIndicator size="lg" />
+    <BartocLoadingIndicator size="sm" />
     Loading concept details…
   </p>
   <p
@@ -69,7 +69,8 @@
 
 <script setup>
 import { computed, ref, watch } from "vue"
-import { ItemDetails, ItemList, LoadingIndicator } from "jskos-vue"
+import { ItemDetails, ItemList } from "jskos-vue"
+import BartocLoadingIndicator from "./BartocLoadingIndicator.vue"
 import ItemNotes from "./ItemNotes.vue"
 import { sortConcepts } from "../utils.js"
 import k10plusikt from "../../data/k10plus-ikt.json"

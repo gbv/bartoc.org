@@ -1,11 +1,13 @@
 <template>
   <div>
-    <!-- TODO: set registryCount and repositoryCount via Vue -->
     <p>
-      BARTOC knows about <a href="/registries"><!--%= registryCount %--> terminology registries</a>,
-      including itself.
-      <!--%= repositoryCount %--> Some registries
-      also provide access to full terminologies
+      BARTOC knows about <a href="/registries">
+        <template v-if="registriesLoaded">{{ registryCount }} </template>
+        terminology {{ registryCount === 1 ? "registry" : "registries" }}</a>,
+      including itself. In addition to these curated registries,
+      BARTOC provides access to <a href="/collections">external terminology collections</a>.
+      {{ registriesLoaded ? repositoryCount : "Some" }} of these registries
+      also {{ registriesLoaded && repositoryCount === 1 ? "provides" : "provide" }} access to full terminologies
       either via an API (terminology <b>service</b>) or by other means
       (terminology <b>repository</b>): these are
       <a href="/stats/registries">harvested regularly</a>.
@@ -17,8 +19,9 @@
           for="registry-search"
           class="cc-visually-hidden">Search registries</label>
         <font-awesome-icon
-          icon="magnifying-glass"
+          :icon="faMagnifyingGlass"
           class="registry-search-icon"
+          style="width: var(--cc-font-size-sm); height: var(--cc-font-size-sm)"
           aria-hidden="true" />
         <input
           id="registry-search"
@@ -152,7 +155,7 @@
                 :href="registry.url"
                 class="registry-homepage-link"
                 :aria-label="`${registryLabel(registry)} homepage`"
-                title="Homepage"><font-awesome-icon icon="arrow-up-right-from-square" /></a>
+                title="Homepage"><font-awesome-icon :icon="faArrowUpRightFromSquare" /></a>
               <span
                 v-if="registryDescription(registry)"
                 :id="`registry-description-${registryIndex}`"
@@ -169,10 +172,7 @@
                 v-if="pendingTerminologyCountUris.has(registry.uri)"
                 role="status"
                 :aria-label="`Loading terminology count for ${registryLabel(registry)}`">
-                <loading-indicator
-                  class="registry-count-loading-indicator"
-                  size="lg"
-                  aria-hidden="true" />
+                <BartocLoadingIndicator size="sm" />
               </span>
               <a
                 v-else
@@ -228,12 +228,10 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue"
-import { library } from "@fortawesome/fontawesome-svg-core"
 import { faArrowUpRightFromSquare, faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome"
-import { Arrow, LoadingIndicator } from "jskos-vue"
-
-library.add(faArrowUpRightFromSquare, faMagnifyingGlass)
+import { Arrow } from "jskos-vue"
+import BartocLoadingIndicator from "./BartocLoadingIndicator.vue"
 
 // Shared table settings.
 const fullRepositoryType = "http://bartoc.org/full-repository"
@@ -253,6 +251,10 @@ const apiTypeLabels = { // TODO: use live API types vocabulary instead of hard-c
 
 const registries = ref([])
 const registriesLoaded = ref(false)
+const registryCount = computed(() => registries.value.length)
+const repositoryCount = computed(() => registries.value.filter(registry =>
+  registry.type?.includes(fullRepositoryType),
+).length)
 const searchQuery = ref("")
 const selectedApi = ref("")
 const harvestedTotals = ref(new Map())
@@ -494,40 +496,6 @@ const filteredRegistries = computed(() => {
 </script>
 
 <style scoped>
-.registry-list-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--cc-space-sm);
-  margin-bottom: var(--cc-space-md);
-}
-
-.registry-list-search {
-  position: relative;
-  flex: 2 1 20rem;
-  max-width: 24rem;
-  min-width: 0;
-}
-
-.registry-list-search .cc-form-control {
-  padding-inline-start: var(--cc-space-xl);
-}
-
-.registry-search-icon {
-  position: absolute;
-  top: 50%;
-  inset-inline-start: var(--cc-space-sm);
-  color: var(--cc-color-muted);
-  font-size: var(--cc-font-size-sm);
-  pointer-events: none;
-  transform: translateY(-50%);
-}
-
-.registry-api-filter {
-  flex: 1 1 14rem;
-  max-width: 16rem;
-  min-width: 0;
-}
-
 .registry-list-filters {
   display: flex;
   flex-wrap: wrap;
@@ -686,11 +654,6 @@ const filteredRegistries = computed(() => {
     max-width: none;
     margin-top: var(--cc-space-xs);
   }
-}
-
-.registry-count-loading-indicator {
-  --jskos-vue-loadingIndicator-primary-color: var(--cc-color-on-primary);
-  --jskos-vue-loadingIndicator-secondary-color: var(--cc-color-primary);
 }
 
 .registry-filter-count {

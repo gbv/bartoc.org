@@ -4,36 +4,63 @@
       v-if="status === 'loading'"
       role="status"
       :aria-label="`Loading terminologies listed in ${registryUri}`">
-      <loading-indicator
-        size="lg"
-        aria-hidden="true" />
+      <BartocLoadingIndicator size="sm" />
     </span>
 
     <template v-else-if="status === 'ready'">
-      <template v-if="terminologyCount">
+      <template v-if="terminologyCount === null">
+        Collection membership information is not available.
+      </template>
+      <template v-else-if="terminologyCount">
         <ul
           v-if="terminologies.length"
           class="registry-vocabulary-list">
           <li
             v-for="terminology in terminologies"
             :key="terminology.uri">
-            <a :href="terminologyUrl(terminology)">
+            <a
+              v-if="terminologyUrl(terminology)"
+              :href="terminologyUrl(terminology)"
+              :target="externalCollection ? '_blank' : undefined"
+              :rel="externalCollection ? 'noopener noreferrer' : undefined">
               <item-name
                 :item="terminology"
                 :notation="false"
                 :draggable="false" />
+              <template v-if="externalCollection">
+                <FontAwesomeIcon
+                  :icon="faArrowUpRightFromSquare"
+                  style="width: var(--cc-font-size-sm); height: var(--cc-font-size-sm); margin-inline-start: var(--cc-space-xs)"
+                  aria-hidden="true" />
+                <span class="cc-visually-hidden"> (opens in a new tab)</span>
+              </template>
             </a>
+            <item-name
+              v-else
+              :item="terminology"
+              :notation="false"
+              :draggable="false" />
           </li>
         </ul>
 
+        <button
+          v-if="externalCollection && terminologyCount > terminologies.length"
+          type="button"
+          class="cc-button cc-button-action"
+          @click="expanded = true">
+          show all ({{ terminologyCount }})
+        </button>
         <a
-          v-if="terminologyCount > terminologies.length"
+          v-else-if="terminologyCount > terminologies.length"
           :href="searchUrl"
           class="cc-button cc-button-action">
           show all ({{ terminologyCount }})
         </a>
       </template>
 
+      <template v-else-if="externalCollection">
+        No terminologies listed in this collection.
+      </template>
       <template v-else>
         No terminologies listed in BARTOC yet.
         <a :href="searchUrl">search in BARTOC</a>
@@ -50,12 +77,24 @@
 
 <script setup>
 import { computed, onMounted, ref } from "vue"
-import { LoadingIndicator, ItemName } from "jskos-vue"
+import { ItemName } from "jskos-vue"
+import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome"
+import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons"
+import { safeHref } from "../../src/uri.js"
+import BartocLoadingIndicator from "./BartocLoadingIndicator.vue"
 
 const props = defineProps({
   registryUri: {
     type: String,
     required: true,
+  },
+  externalCollection: {
+    type: Boolean,
+    default: false,
+  },
+  schemes: {
+    type: Array,
+    default: null,
   },
 })
 const emit = defineEmits(["count"])
@@ -64,9 +103,18 @@ const previewLimit = 10
 const bartocRegistryUri = "http://bartoc.org/en/node/2054"
 const isBartocRegistry = computed(() => props.registryUri === bartocRegistryUri)
 // The server renders the search link before the browser starts the preview request.
-const status = ref("idle")
-const terminologies = ref([])
-const terminologyCount = ref(0)
+const requestStatus = ref("idle")
+const status = computed(() => props.externalCollection ? "ready" : requestStatus.value)
+const fetchedTerminologies = ref([])
+const fetchedCount = ref(0)
+const expanded = ref(false)
+// Missing membership stays unknown; it must never fall back to a BARTOC request.
+const terminologyCount = computed(() => props.externalCollection
+  ? (props.schemes?.length ?? null)
+  : fetchedCount.value)
+const terminologies = computed(() => props.externalCollection
+  ? (props.schemes || []).slice(0, expanded.value ? undefined : previewLimit)
+  : fetchedTerminologies.value)
 
 // Keep the existing search entry point available even when the preview cannot load.
 const searchUrl = computed(() =>
@@ -76,8 +124,9 @@ const searchUrl = computed(() =>
 )
 
 function terminologyUrl(terminology) {
-  const id = terminology.uri?.match(/^http:\/\/bartoc\.org\/en\/node\/([1-9][0-9]*)$/)?.[1]
-  return id ? `/en/node/${id}` : terminology.uri
+  const href = safeHref(terminology.uri)
+  const id = href.match(/^http:\/\/bartoc\.org\/en\/node\/([1-9][0-9]*)$/)?.[1]
+  return id ? `/en/node/${id}` : href
 }
 
 function responseTotalCount(response) {
@@ -103,20 +152,23 @@ async function loadTerminologies() {
     const response = await fetch(`/api/voc?${params.toString()}`)
     const items = await response.json()
 
-    terminologies.value = Array.isArray(items)
+    fetchedTerminologies.value = Array.isArray(items)
       ? items.filter(terminology => terminology?.uri)
       : []
-    terminologyCount.value = responseTotalCount(response) ?? terminologies.value.length
+    fetchedCount.value = responseTotalCount(response) ?? terminologies.value.length
     emit("count", terminologyCount.value)
-    status.value = "ready"
+    requestStatus.value = "ready"
   } catch {
     // Fall back to the plain search link when the preview cannot be loaded.
-    status.value = "failed"
+    requestStatus.value = "failed"
   }
 }
 
 onMounted(() => {
-  status.value = "loading"
+  if (props.externalCollection) {
+    return
+  }
+  requestStatus.value = "loading"
   loadTerminologies()
 })
 </script>

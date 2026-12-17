@@ -2,20 +2,7 @@ import fs from "node:fs/promises"
 import path from "node:path"
 
 import config from "../config/index.js"
-
-
-// Extract non-empty identifiers from a JSKOS record.
-function getIdentifiers(record) {
-  const identifiers = [record.uri]
-
-  if (Array.isArray(record.identifier)) {
-    identifiers.push(...record.identifier)
-  }
-
-  return identifiers.filter(id =>
-    typeof id === "string" && id.trim() !== "",
-  )
-}
+import { getIdentifiers } from "./identifiers.js"
 
 
 // Build an inverted index mapping each identifier

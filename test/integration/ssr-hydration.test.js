@@ -104,6 +104,7 @@ describe("Vue SSR hydration", () => {
       },
     },
     { page: "about", pageProps: {} },
+    { page: "collections", pageProps: {} },
     {
       page: "registryStats",
       pageProps: {

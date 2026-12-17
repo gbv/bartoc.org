@@ -2,6 +2,7 @@
 export const pageFiles = {
   about: "AboutPage.vue",
   concept: "ConceptPage.vue",
+  collections: "CollectionsPage.vue",
   contact: "ContactPage.vue",
   contributing: "ContributingPage.vue",
   download: "DownloadPage.vue",

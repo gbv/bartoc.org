@@ -1,5 +1,35 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+import config from "../../config/index.js"
+import configDefault from "../../config/config.default.json"
 import { validateSparqlEndpoint } from "../../config/utils.js"
+
+vi.mock("cocoda-sdk", () => ({ cdk: { initializeRegistry: vi.fn() } }))
+
+it("defaults to no collection sources and adds Collections after Registries", () => {
+  expect(config.collections).toEqual([])
+  const registriesIndex = config.menu.findIndex(item => item.url === "/registries")
+  expect(config.menu[registriesIndex + 1].url).toBe("/collections")
+})
+
+it("lets an explicit empty collections array override populated defaults", async () => {
+  vi.resetModules()
+  vi.doMock("module", () => ({
+    createRequire: () => file => file === "./config.test.json"
+      ? { collections: [] }
+      : {
+        ...configDefault,
+        collections: [{ endpoint: "https://example.org/collections/" }],
+      },
+  }))
+
+  try {
+    const { default: config } = await import("../../config/index.js")
+    expect(config.collections).toEqual([])
+  } finally {
+    vi.doUnmock("module")
+    vi.resetModules()
+  }
+})
 
 describe("SPARQL endpoint configuration", () => {
   it("accepts null to disable the endpoint", () => {

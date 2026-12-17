@@ -90,6 +90,7 @@ function itemKey(item, index) {
 
 <style scoped>
 .metadata-list {
+  margin-top: 0;
   padding-left: 0;
   list-style: none;
 }

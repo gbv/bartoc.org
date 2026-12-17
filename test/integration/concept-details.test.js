@@ -175,7 +175,6 @@ describe("ConceptDetails", () => {
     const { wrapper, registry } = mountDetails()
 
     expect(wrapper.get("[role='status']").text()).toContain("Loading concept details")
-    expect(wrapper.getComponent(componentMocks.LoadingIndicator).props("size")).toBe("lg")
     expect(wrapper.find("[data-testid='item-details']").exists()).toBe(false)
 
     await flushPromises()
