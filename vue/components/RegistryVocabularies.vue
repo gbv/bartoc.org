@@ -19,6 +19,7 @@
             v-for="terminology in terminologies"
             :key="terminology.uri">
             <a
+              v-if="terminologyUrl(terminology)"
               :href="terminologyUrl(terminology)"
               :target="externalCollection ? '_blank' : undefined"
               :rel="externalCollection ? 'noopener noreferrer' : undefined">
@@ -34,6 +35,11 @@
                 <span class="cc-visually-hidden"> (opens in a new tab)</span>
               </template>
             </a>
+            <item-name
+              v-else
+              :item="terminology"
+              :notation="false"
+              :draggable="false" />
           </li>
         </ul>
 
@@ -74,6 +80,7 @@ import { computed, onMounted, ref } from "vue"
 import { ItemName } from "jskos-vue"
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome"
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons"
+import { safeHref } from "../../src/uri.js"
 import BartocLoadingIndicator from "./BartocLoadingIndicator.vue"
 
 const props = defineProps({
@@ -117,8 +124,9 @@ const searchUrl = computed(() =>
 )
 
 function terminologyUrl(terminology) {
-  const id = terminology.uri?.match(/^http:\/\/bartoc\.org\/en\/node\/([1-9][0-9]*)$/)?.[1]
-  return id ? `/en/node/${id}` : terminology.uri
+  const href = safeHref(terminology.uri)
+  const id = href.match(/^http:\/\/bartoc\.org\/en\/node\/([1-9][0-9]*)$/)?.[1]
+  return id ? `/en/node/${id}` : href
 }
 
 function responseTotalCount(response) {

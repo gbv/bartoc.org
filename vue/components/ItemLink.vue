@@ -14,7 +14,7 @@
 
 <script setup>
 import { computed } from "vue"
-import { isBartocUri } from "../../src/uri.js"
+import { isBartocUri, safeHref } from "../../src/uri.js"
 
 defineOptions({ name: "ItemLink" })
 
@@ -56,12 +56,12 @@ const href = computed(() => {
     }
     if (props.base) {
       const separator = props.base.endsWith("=") ? "" : "?uri="
-      return `${props.base}${separator}${encodeURIComponent(item.uri)}`
+      return safeHref(`${props.base}${separator}${encodeURIComponent(item.uri)}`)
     }
-    return item.uri
+    return safeHref(item.uri)
   }
 
-  return item.url || ""
+  return safeHref(item.url)
 })
 
 const label = computed(() => {

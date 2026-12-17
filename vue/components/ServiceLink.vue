@@ -1,5 +1,8 @@
 <template>
-  <a :href="serviceEndpoint">{{ serviceEndpoint }}</a>
+  <a
+    v-if="href"
+    :href="href">{{ serviceEndpoint }}</a>
+  <span v-else>{{ serviceEndpoint }}</span>
   (<item-name :item="apiType" />)
   <a
     v-if="cocoda"
@@ -9,6 +12,7 @@
 
 <script setup>
 import { onMounted, ref, watch, computed } from "vue"
+import { safeHref } from "../../src/uri.js"
 import ItemName from "./ItemName.vue"
 import { apiTypesScheme, registryForScheme } from "../utils.js"
 
@@ -27,6 +31,7 @@ const props = defineProps({
 
 // handle both JSKOS service and deprecated API
 const serviceEndpoint = computed(() => props.endpoint?.endpoint || props.endpoint?.url)
+const href = computed(() => safeHref(serviceEndpoint.value))
 const serviceApi = computed(() => props.endpoint?.endpoint ? props.endpoint.api : props.endpoint?.type)
 
 const cocoda = ref("")
