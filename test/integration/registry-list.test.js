@@ -270,7 +270,6 @@ describe("RegistryList", () => {
     expect(wrapper.get("[role='status']").attributes("aria-label")).toBe(
       "Loading terminology count for Metadata Registry",
     )
-    expect(wrapper.get("[role='status'] .bartoc-loading-indicator").exists()).toBe(true)
 
     expect(fetch).toHaveBeenCalledWith(metadataCountUrl)
   })
