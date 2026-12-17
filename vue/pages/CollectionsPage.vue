@@ -84,12 +84,13 @@ defineOptions({ name: "CollectionsPage" })
 
 const props = defineProps({
   sources: { type: Array, default: () => [] },
-  endpoint: { type: String, default: "" },
+  endpoint: { type: String, default: null },
   uri: { type: String, default: "" },
 })
 
 // Resolve the URL against configured sources during SSR and hydration.
-const selectedIndex = ref(props.sources.findIndex(source => sourceUrl(source) === props.endpoint))
+const useDefaultSource = props.endpoint === null && !props.uri && props.sources.length > 0
+const selectedIndex = ref(useDefaultSource ? 0 : props.sources.findIndex(source => sourceUrl(source) === props.endpoint))
 const collections = ref(null)
 const loading = ref(false)
 const error = ref("")
@@ -103,7 +104,7 @@ const collectionsUrl = computed(() => {
 })
 
 // External requests start only after hydration. Ignore results after unmounting.
-onMounted(loadCollections)
+onMounted(useDefaultSource ? changeSource : loadCollections)
 onBeforeUnmount(() => requestId++)
 
 async function loadCollections() {

@@ -53,19 +53,18 @@ it("restores configured service and distribution URLs", async () => {
   }
 })
 
-it.each(["", "https://unconfigured.example/collections/"])("never queries an unconfigured endpoint: %s", async endpoint => {
-  for (const uri of ["", detailProps.uri]) {
-    const wrapper = mount(CollectionsPage, { props: { sources, endpoint, uri } })
-    await flushPromises()
-    expect(cdk.initializeRegistry).not.toHaveBeenCalled()
-    if (uri) {
-      expect(wrapper.find("[role='alert']").exists()).toBe(true)
-      expect(wrapper.get("a[href='/collections']").exists()).toBe(true)
-    } else {
-      expect(wrapper.get("select").element.value).toBe("-1")
-    }
-    wrapper.unmount()
-  }
+it.each([
+  [null, detailProps.uri],
+  ["", ""],
+  ["", detailProps.uri],
+  ["https://unconfigured.example/collections/", ""],
+  ["https://unconfigured.example/collections/", detailProps.uri],
+])("never queries an unconfigured endpoint: %s, collection: %s", async (endpoint, uri) => {
+  const wrapper = mount(CollectionsPage, { props: { sources, endpoint, uri } })
+  await flushPromises()
+  expect(cdk.initializeRegistry).not.toHaveBeenCalled()
+  expect(wrapper.get("select").element.value).toBe("-1")
+  expect(wrapper.find("[role='alert']").exists()).toBe(Boolean(uri))
 })
 
 it("reloads on source changes, clears old data and synchronizes the URL", async () => {
@@ -204,25 +203,35 @@ it("keeps list navigation available during detail loading and errors", async () 
   expect(wrapper.get("a[href^='/collections']").attributes("href")).toBe(sourceUrl)
 })
 
-it("hydrates without external SSR requests and renders the detail after retrieval", async () => {
+it.each([
+  { mode: "default list", props: { sources } },
+  { mode: "detail", props: detailProps },
+])("hydrates the $mode without external SSR requests", async ({ props }) => {
+  window.history.replaceState(null, "", props.uri
+    ? `/collections?${new URLSearchParams({ endpoint: props.endpoint, uri: props.uri })}` : "/collections")
+  const historyLength = window.history.length
   let resolve
-  provider.getRegistry.mockReturnValue(new Promise(done => {
+  const retrieve = props.uri ? provider.getRegistry : provider.getRegistries
+  retrieve.mockReturnValue(new Promise(done => {
     resolve = done
   }))
   const container = document.createElement("div")
-  await renderToString(createSSRApp(CollectionsPage, { sources, endpoint: detailProps.endpoint }))
-  container.innerHTML = await renderToString(createSSRApp(CollectionsPage, detailProps))
+  container.innerHTML = await renderToString(createSSRApp(CollectionsPage, props))
   expect(cdk.initializeRegistry).not.toHaveBeenCalled()
   const warn = vi.spyOn(console, "warn")
   const error = vi.spyOn(console, "error")
-  const app = createSSRApp(CollectionsPage, detailProps)
+  const app = createSSRApp(CollectionsPage, props)
   try {
     app.mount(container)
     await flushPromises()
+    expect(container.querySelector("select").value).toBe("0")
+    expect(window.location.search).toContain(new URLSearchParams({ endpoint: sources[0].endpoint }).toString())
+    expect(window.history.length).toBe(historyLength)
     expect(container.querySelector("[role='status']")).not.toBeNull()
-    resolve(collectionRegistries[1])
+    resolve(props.uri ? collectionRegistries[1] : collectionRegistries)
     await flushPromises()
     expect(container.textContent).toContain(collectionRegistries[1].prefLabel.en)
+    expect(retrieve).toHaveBeenCalledTimes(1)
     expect(warn).not.toHaveBeenCalled()
     expect(error).not.toHaveBeenCalled()
   } finally {

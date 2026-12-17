@@ -35,6 +35,6 @@ it("defaults missing configuration and rejects non-string query parameters", asy
   app.use(createCollectionsRoute({ render: async (_req, res, locals) => res.json(locals.vuePageProps) }))
   for (const query of ["", "?endpoint=a&endpoint=b&uri[x]=value"]) {
     const response = await request(app).get(`/collections${query}`).expect(200)
-    expect(response.body).toEqual({ sources: [], endpoint: "", uri: "" })
+    expect(response.body).toEqual({ sources: [], endpoint: query ? "" : null, uri: "" })
   }
 })
