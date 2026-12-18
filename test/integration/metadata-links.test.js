@@ -10,6 +10,7 @@ vi.mock("../../vue/utils.js", () => ({
   registryForScheme: () => ({ getConcepts: async () => [] }),
 }))
 enableAutoUnmount(afterEach)
+afterEach(() => vi.unstubAllGlobals())
 
 it("keeps unsafe collection metadata as text while preserving legitimate metadata links", async () => {
   const item = {
@@ -42,6 +43,7 @@ it("keeps unsafe collection metadata as text while preserving legitimate metadat
 })
 
 it("renders unsafe and unsupported collection members as text, keeping valid member links", () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }))
   const schemes = [
     { uri: "javascript:alert(1)", prefLabel: { en: "Unsafe member" } },
     { uri: "urn:example:scheme", prefLabel: { en: "URN member" } },

@@ -145,7 +145,7 @@ it("opens a read-only detail directly by URI and returns to the selected source"
   expect(wrapper.find("a[href^='/edit']").exists()).toBe(false)
   expect(wrapper.find("a[href^='/api/data']").exists()).toBe(false)
   expect(wrapper.find("a[href*='format=']").exists()).toBe(false)
-  expect(fetch).not.toHaveBeenCalled()
+  expect(fetch).toHaveBeenCalledTimes(1)
 
   const backUrl = new URL(wrapper.get("a[href^='/collections']").attributes("href"), window.location.origin)
   expect([...backUrl.searchParams]).toEqual([["endpoint", detailProps.endpoint]])
@@ -267,5 +267,5 @@ it.each(collectionRegistries.slice(1))("restores #terminologies with known or un
   expect(title).toBe(collection.schemes ? `Terminologies (${collection.schemes.length})` : "Terminologies")
   expect(wrapper.getComponent(RegistryVocabularies).isVisible()).toBe(true)
   expect(window.location.hash).toBe("#terminologies")
-  expect(fetch).not.toHaveBeenCalled()
+  expect(fetch).toHaveBeenCalledTimes(collection.schemes?.length ? 1 : 0)
 })

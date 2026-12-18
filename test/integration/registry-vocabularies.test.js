@@ -22,6 +22,7 @@ function vocabulary() {
 
 function response(items, count) {
   return {
+    ok: true,
     headers: {
       get(name) {
         if (name !== "X-Total-Count" || count === undefined) {
@@ -116,7 +117,7 @@ describe("RegistryVocabularies", () => {
   })
 
   it("previews and expands explicit membership locally using the existing terminology links", async () => {
-    vi.stubGlobal("fetch", vi.fn())
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response([], 0)))
     const schemes = [vocabulary(), ...collectionRegistries[0].schemes]
     const wrapper = mount(RegistryVocabularies, { props: { registryUri, externalCollection: true, schemes } })
     await flushPromises()
@@ -134,7 +135,49 @@ describe("RegistryVocabularies", () => {
       expect(link.text()).toMatch(/opens in a new tab/i)
     }
     expect(wrapper.find("button").exists()).toBe(false)
-    expect(fetch).not.toHaveBeenCalled()
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it("reconciles all member identifiers in one batch and links only unique exact matches", async () => {
+    const envo = "http://purl.obolibrary.org/obo/envo.owl"
+    const ppeo = "http://purl.org/ppeo/PPEO.owl"
+    const schemes = [
+      { uri: "https://example.org/envo", identifier: [envo], prefLabel: { en: "ENVO" } },
+      { uri: "https://example.org/unmatched" },
+      { uri: ppeo, identifier: [envo] },
+    ]
+    const records = [
+      { uri: "http://bartoc.org/en/node/562", identifier: [envo] },
+      { uri: "http://bartoc.org/en/node/21153", identifier: [ppeo] },
+      { uri: "http://bartoc.org/en/node/999", identifier: [schemes[1].uri.toUpperCase()] },
+    ]
+    const original = structuredClone(schemes)
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(records, records.length)))
+    const wrapper = mount(RegistryVocabularies, { props: { registryUri, externalCollection: true, schemes } })
+    await flushPromises()
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    const url = new URL(fetch.mock.calls[0][0], window.location.origin)
+    expect(url.pathname).toBe("/api/voc")
+    expect(url.searchParams.get("uri").split("|")).toEqual([schemes[0].uri, envo, schemes[1].uri, ppeo])
+    expect(wrapper.findAll("a").map(link => link.attributes("href"))).toEqual([
+      "/en/node/562", schemes[1].uri, ppeo,
+    ])
+    expect(wrapper.text()).toContain("ENVO")
+    expect(schemes).toEqual(original)
+  })
+
+  it.each([
+    ["HTTP", 1], ["truncated", 2], ["missing count", undefined], ["network", null],
+  ])("keeps original links on %s lookup failure", async (failure, count) => {
+    const scheme = collectionRegistries[1].schemes[0]
+    const records = [{ uri: "http://bartoc.org/en/node/562", identifier: [scheme.uri] }]
+    vi.stubGlobal("fetch", failure === "network"
+      ? vi.fn().mockRejectedValue(new Error("Offline"))
+      : vi.fn().mockResolvedValue({ ...response(records, count), ok: failure !== "HTTP" }))
+    const wrapper = mount(RegistryVocabularies, { props: { registryUri, externalCollection: true, schemes: [scheme] } })
+    await flushPromises()
+    expect(wrapper.get("a").attributes("href")).toBe(scheme.uri)
   })
 
   it.each([

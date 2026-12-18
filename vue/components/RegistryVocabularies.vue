@@ -80,7 +80,8 @@ import { computed, onMounted, ref } from "vue"
 import { ItemName } from "jskos-vue"
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome"
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons"
-import { safeHref } from "../../src/uri.js"
+import { createMatcher, getIdentifiers } from "../../src/identifiers.js"
+import { isBartocUri, safeHref } from "../../src/uri.js"
 import BartocLoadingIndicator from "./BartocLoadingIndicator.vue"
 
 const props = defineProps({
@@ -107,6 +108,7 @@ const requestStatus = ref("idle")
 const status = computed(() => props.externalCollection ? "ready" : requestStatus.value)
 const fetchedTerminologies = ref([])
 const fetchedCount = ref(0)
+const matchMember = ref(null)
 const expanded = ref(false)
 // Missing membership stays unknown; it must never fall back to a BARTOC request.
 const terminologyCount = computed(() => props.externalCollection
@@ -124,7 +126,9 @@ const searchUrl = computed(() =>
 )
 
 function terminologyUrl(terminology) {
-  const href = safeHref(terminology.uri)
+  const matches = matchMember.value?.(terminology)
+  const uri = matches?.length === 1 && isBartocUri(matches[0]) ? matches[0] : terminology.uri
+  const href = safeHref(uri)
   const id = href.match(/^http:\/\/bartoc\.org\/en\/node\/([1-9][0-9]*)$/)?.[1]
   return id ? `/en/node/${id}` : href
 }
@@ -164,8 +168,31 @@ async function loadTerminologies() {
   }
 }
 
+async function reconcileMembers() {
+  const identifiers = [...new Set((props.schemes || []).flatMap(getIdentifiers))]
+  // The API separates identifiers with a pipe and cannot query literal pipes.
+  if (!identifiers.length || identifiers.some(id => id.includes("|"))) {
+    return
+  }
+  try {
+    const params = new URLSearchParams({ uri: identifiers.join("|"), limit: "1000" })
+    const response = await fetch(`/api/voc?${params}`)
+    if (!response.ok) {
+      return
+    }
+    const records = await response.json()
+    // An incomplete result could turn an ambiguous match into a unique one.
+    if (Array.isArray(records) && responseTotalCount(response) === records.length) {
+      matchMember.value = createMatcher(records)
+    }
+  } catch {
+    // Keep the original member links when reconciliation fails.
+  }
+}
+
 onMounted(() => {
   if (props.externalCollection) {
+    reconcileMembers()
     return
   }
   requestStatus.value = "loading"
