@@ -147,7 +147,7 @@ describe("RegistryVocabularies", () => {
       { uri: ppeo, identifier: [envo] },
     ]
     const records = [
-      { uri: "http://bartoc.org/en/node/562", identifier: [envo] },
+      { uri: "http://bartoc.org/en/node/562", identifier: [envo], prefLabel: { en: "Environment Ontology" } },
       { uri: "http://bartoc.org/en/node/21153", identifier: [ppeo] },
       { uri: "http://bartoc.org/en/node/999", identifier: [schemes[1].uri.toUpperCase()] },
     ]
@@ -163,7 +163,7 @@ describe("RegistryVocabularies", () => {
     expect(wrapper.findAll("a").map(link => link.attributes("href"))).toEqual([
       "/en/node/562", schemes[1].uri, ppeo,
     ])
-    expect(wrapper.text()).toContain("ENVO")
+    expect(wrapper.get("a[href='/en/node/562']").text()).toContain("Environment Ontology")
     expect(schemes).toEqual(original)
   })
 

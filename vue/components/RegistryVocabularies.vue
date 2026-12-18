@@ -24,7 +24,7 @@
               :target="externalCollection ? '_blank' : undefined"
               :rel="externalCollection ? 'noopener noreferrer' : undefined">
               <item-name
-                :item="terminology"
+                :item="displayMember(terminology)"
                 :notation="false"
                 :draggable="false" />
               <template v-if="externalCollection">
@@ -78,6 +78,7 @@
 <script setup>
 import { computed, onMounted, ref } from "vue"
 import { ItemName } from "jskos-vue"
+import jskos from "jskos-tools"
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome"
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons"
 import { createMatcher, getIdentifiers } from "../../src/identifiers.js"
@@ -108,7 +109,7 @@ const requestStatus = ref("idle")
 const status = computed(() => props.externalCollection ? "ready" : requestStatus.value)
 const fetchedTerminologies = ref([])
 const fetchedCount = ref(0)
-const matchMember = ref(null)
+const reconciledMembers = ref(new Map())
 const expanded = ref(false)
 // Missing membership stays unknown; it must never fall back to a BARTOC request.
 const terminologyCount = computed(() => props.externalCollection
@@ -125,10 +126,12 @@ const searchUrl = computed(() =>
     : `/vocabularies?${new URLSearchParams({ partOf: props.registryUri }).toString()}`,
 )
 
+function displayMember(terminology) {
+  return reconciledMembers.value.get(terminology) || terminology
+}
+
 function terminologyUrl(terminology) {
-  const matches = matchMember.value?.(terminology)
-  const uri = matches?.length === 1 && isBartocUri(matches[0]) ? matches[0] : terminology.uri
-  const href = safeHref(uri)
+  const href = safeHref(displayMember(terminology).uri)
   const id = href.match(/^http:\/\/bartoc\.org\/en\/node\/([1-9][0-9]*)$/)?.[1]
   return id ? `/en/node/${id}` : href
 }
@@ -183,7 +186,22 @@ async function reconcileMembers() {
     const records = await response.json()
     // An incomplete result could turn an ambiguous match into a unique one.
     if (Array.isArray(records) && responseTotalCount(response) === records.length) {
-      matchMember.value = createMatcher(records)
+      const match = createMatcher(records)
+      const byUri = new Map(records.map(record => [record.uri, record]))
+      const members = new Map()
+      for (const scheme of props.schemes) {
+        const matches = match(scheme)
+        if (matches.length === 1 && isBartocUri(matches[0])) {
+          const record = byUri.get(matches[0])
+          // Use BARTOC labels for display while preserving the original member.
+          members.set(scheme, {
+            ...scheme,
+            uri: record.uri,
+            prefLabel: jskos.prefLabel(record, { fallbackToUri: false }) ? record.prefLabel : scheme.prefLabel,
+          })
+        }
+      }
+      reconciledMembers.value = members
     }
   } catch {
     // Keep the original member links when reconciliation fails.
