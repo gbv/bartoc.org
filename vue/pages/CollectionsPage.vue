@@ -1,34 +1,35 @@
 <template>
   <h1>
-    Terminology Collections
-  </h1>
-  <p
-    v-if="sources.length"
-    class="collections-source-controls">
-    <label for="collection-source">Data source</label>
-    <select
-      id="collection-source"
-      v-model="selectedIndex"
-      class="cc-form-control collection-list-source"
-      @change="changeSource">
-      <option :value="-1">
-        Select a source
-      </option>
-      <option
-        v-for="(source, index) in sources"
-        :key="index"
-        :value="index"
-        :title="sourceUrl(source)">
-        {{ jskos.prefLabel(source, { fallbackToUri: false }) || sourceUrl(source) }}
-      </option>
-    </select>
     <a
       v-if="uri"
       :href="collectionsUrl">
-      Collection list
+      Terminology Collections
     </a>
-  </p>
-  <p v-if="!uri">
+    <span v-else>
+      Terminology Collections
+    </span>
+    <small
+      v-if="sources.length"
+      style="float: right">
+      <select
+        id="collection-source"
+        v-model="selectedIndex"
+        class="cc-form-control collection-list-source"
+        @change="changeSource">
+        <option :value="-1">
+          Select a source
+        </option>
+        <option
+          v-for="(source, index) in sources"
+          :key="index"
+          :value="index"
+          :title="sourceUrl(source)">
+          {{ jskos.prefLabel(source, { fallbackToUri: false }) || sourceUrl(source) }}
+        </option>
+      </select>
+    </small>
+  </h1>
+  <p>
     BARTOC can access lists of terminologies from selected
     <a href="/registries">terminology registries</a> and from external sources.
     Some of them allow to curate your own collection.
@@ -58,17 +59,17 @@
     :collections="collections"
     :endpoint="sourceUrl(sources[selectedIndex]) || ''" />
   <p
-    v-if="loading"
+    v-if="error"
+    class="cc-form-feedback--invalid"
+    role="alert">
+    {{ error }}
+  </p>
+  <p
+    v-else-if="loading"
     class="collections-loading"
     role="status">
     <BartocLoadingIndicator />
     Loading collections…
-  </p>
-  <p
-    v-else-if="error"
-    class="cc-form-feedback--invalid"
-    role="alert">
-    {{ error }}
   </p>
 </template>
 

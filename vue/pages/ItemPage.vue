@@ -12,9 +12,6 @@
     <template v-if="isFullRepository">
       A {{ item.services?.length ? "service" : "repository" }} that stores terminologies.
     </template>
-    <template v-else>
-      A collection that references terminologies.
-    </template>
   </p>
   <p
     v-else-if="versionOfReference"
