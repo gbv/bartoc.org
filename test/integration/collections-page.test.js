@@ -258,14 +258,28 @@ it("synchronizes metadata tabs with the hash while preserving the collection URL
   expect(window.location.hash).toBe("#about")
 })
 
-it.each(collectionRegistries.slice(1))("restores #terminologies with known or unknown membership: $uri", async collection => {
+it.each([
+  ["matched", collectionRegistries[1], 2, "Terminologies (2 in BARTOC)"],
+  ["unmatched", collectionRegistries[1], 0, "Terminologies (2)"],
+  ["empty", collectionRegistries[2], 0, "Terminologies (0)", /no terminologies/i],
+  ["unknown", collectionRegistries[3], 0, "Terminologies", /not available/i],
+])("restores #terminologies with %s membership", async (_, collection, matched, expectedTitle, message) => {
+  const records = (collection.schemes || []).slice(0, matched).map((scheme, index) => ({
+    uri: `http://bartoc.org/en/node/${100 + index}`, identifier: [scheme.uri],
+  }))
+  fetch.mockResolvedValue({ ok: true, headers: new Headers({ "X-Total-Count": String(records.length) }), json: async () => records })
   provider.getRegistry.mockResolvedValue(collection)
   window.history.replaceState(null, "", "/collections#terminologies")
   const wrapper = mount(CollectionsPage, { props: { ...detailProps, uri: collection.uri } })
   await flushPromises()
   const title = wrapper.findAll(".jskos-vue-tabs-header-item").at(-1).text()
-  expect(title).toBe(collection.schemes ? `Terminologies (${collection.schemes.length})` : "Terminologies")
-  expect(wrapper.getComponent(RegistryVocabularies).isVisible()).toBe(true)
+  expect(title).toBe(expectedTitle)
+  const membership = wrapper.getComponent(RegistryVocabularies)
+  expect(membership.isVisible()).toBe(true)
+  if (message) {
+    expect(membership.text()).toMatch(message)
+    expect(membership.find("a, button").exists()).toBe(false)
+  }
   expect(window.location.hash).toBe("#terminologies")
   expect(fetch).toHaveBeenCalledTimes(collection.schemes?.length ? 1 : 0)
 })

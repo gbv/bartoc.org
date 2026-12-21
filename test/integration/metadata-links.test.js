@@ -47,8 +47,9 @@ it("renders unsafe and unsupported collection members as text, keeping valid mem
   const schemes = [
     { uri: "javascript:alert(1)", prefLabel: { en: "Unsafe member" } },
     { uri: "urn:example:scheme", prefLabel: { en: "URN member" } },
-    { uri: "https://example.org/terminology", prefLabel: { en: "Web member" } },
+    { uri: "https://example.org/terminology", url: "javascript:alert(2)", prefLabel: { en: "Web member" } },
     { uri: "http://bartoc.org/en/node/123", prefLabel: { en: "BARTOC member" } },
+    { uri: "mailto:editor@example.org", prefLabel: { en: "Email member" } },
   ]
   const wrapper = mount(RegistryVocabularies, { props: {
     registryUri: "https://example.org/collection", externalCollection: true, schemes,
@@ -57,5 +58,5 @@ it("renders unsafe and unsupported collection members as text, keeping valid mem
   expect(wrapper.text()).toContain("Unsafe member")
   expect(wrapper.text()).toContain("URN member")
   expect(wrapper.findAll("a").map(link => link.attributes("href")))
-    .toEqual(["https://example.org/terminology", "/en/node/123"])
+    .toEqual(["https://example.org/terminology", "http://bartoc.org/en/node/123"])
 })

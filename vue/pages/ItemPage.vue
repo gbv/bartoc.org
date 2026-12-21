@@ -246,12 +246,18 @@ const tabs = computed(() => isRegistry.value
   ])
 const registryTerminologyCount = ref(null)
 const registryTerminologiesTitle = computed(() => {
-  const count = props.externalCollection
-    ? (props.item.schemes?.length ?? null)
-    : registryTerminologyCount.value
-  return count === null
-    ? "Terminologies"
-    : `Terminologies (${count}${props.externalCollection ? "" : " in BARTOC"})`
+  const count = registryTerminologyCount.value
+  if (!props.externalCollection) {
+    return count === null ? "Terminologies" : `Terminologies (${count} in BARTOC)`
+  }
+  const total = props.item.schemes?.length
+  if (total === undefined) {
+    return "Terminologies"
+  }
+  if (!count) {
+    return `Terminologies (${total})`
+  }
+  return `Terminologies (${count === total ? count : `${count} of ${total}`} in BARTOC)`
 })
 const activeTab = ref(0)
 const ready = ref(false)

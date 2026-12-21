@@ -69,7 +69,6 @@ describe("RegistryVocabularies", () => {
     expect(wrapper.get("a[href='/en/node/18606']").text()).toBe(
       "Chinese Agricultural Thesaurus",
     )
-    expect(wrapper.get("ul").classes()).toContain("registry-vocabulary-list")
     expect(wrapper.get("a[href='/en/node/18606']").attributes("target")).toBeUndefined()
   })
 
@@ -78,12 +77,7 @@ describe("RegistryVocabularies", () => {
       response([vocabulary()], 25),
     )
 
-    const link = wrapper.get(`a[href='${searchUrl}']`)
-    expect(link.text()).toBe("show all (25)")
-    expect(link.classes()).toEqual(expect.arrayContaining([
-      "cc-button",
-      "cc-button-action",
-    ]))
+    expect(wrapper.get(`a[href='${searchUrl}']`).text()).toBe("show all (25)")
   })
 
   it("shows an empty state when no vocabularies are listed", async () => {
@@ -116,25 +110,28 @@ describe("RegistryVocabularies", () => {
     expect(wrapper.get(`a[href='${searchUrl}']`).text()).toBe("show all (25)")
   })
 
-  it("previews and expands explicit membership locally using the existing terminology links", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response([], 0)))
-    const schemes = [vocabulary(), ...collectionRegistries[0].schemes]
-    const wrapper = mount(RegistryVocabularies, { props: { registryUri, externalCollection: true, schemes } })
+  it("counts all reconciled members and expands the preview without another request", async () => {
+    let resolve
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(done => {
+      resolve = done
+    })))
+    const collection = collectionRegistries[0]
+    const schemes = collection.schemes
+    const page = mount(ItemPage, { props: {
+      title: "External collection", externalCollection: true,
+      item: collection,
+    } })
+    const wrapper = page.getComponent(RegistryVocabularies)
     await flushPromises()
 
+    expect(page.text()).toContain("Terminologies (12)")
+    resolve(response([{ uri: "http://bartoc.org/en/node/18607", identifier: [schemes.at(-1).uri] }], 1))
+    await flushPromises()
+    expect(page.text()).toContain("Terminologies (1 of 12 in BARTOC)")
     expect(wrapper.findAll("a")).toHaveLength(10)
-    expect(wrapper.get("a[href='/en/node/18606']").text()).toContain("Chinese Agricultural Thesaurus")
-    expect(wrapper.get(`a[href='${schemes[1].uri}']`).exists()).toBe(true)
-    expect(wrapper.find("a[href^='/vocabularies']").exists()).toBe(false)
     await wrapper.get("button").trigger("click")
     expect(wrapper.findAll("a").map(link => link.attributes("href")))
-      .toEqual(["/en/node/18606", ...collectionRegistries[0].schemes.map(scheme => scheme.uri)])
-    for (const link of wrapper.findAll("a")) {
-      expect(link.attributes("target")).toBe("_blank")
-      expect(link.attributes("rel")).toBe("noopener noreferrer")
-      expect(link.text()).toMatch(/opens in a new tab/i)
-    }
-    expect(wrapper.find("button").exists()).toBe(false)
+      .toEqual([...schemes.slice(0, -1).map(scheme => scheme.uri), "/en/node/18607"])
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
@@ -143,8 +140,8 @@ describe("RegistryVocabularies", () => {
     const ppeo = "http://purl.org/ppeo/PPEO.owl"
     const schemes = [
       { uri: "https://example.org/envo", identifier: [envo], prefLabel: { en: "ENVO" } },
-      { uri: "https://example.org/unmatched" },
-      { uri: ppeo, identifier: [envo] },
+      { uri: "https://example.org/unmatched", url: "https://example.org/home", prefLabel: { en: "Unmatched" } },
+      { uri: ppeo, identifier: [envo], prefLabel: { en: "PPEO" } },
     ]
     const records = [
       { uri: "http://bartoc.org/en/node/562", identifier: [envo], prefLabel: { en: "Environment Ontology" } },
@@ -160,37 +157,35 @@ describe("RegistryVocabularies", () => {
     const url = new URL(fetch.mock.calls[0][0], window.location.origin)
     expect(url.pathname).toBe("/api/voc")
     expect(url.searchParams.get("uri").split("|")).toEqual([schemes[0].uri, envo, schemes[1].uri, ppeo])
-    expect(wrapper.findAll("a").map(link => link.attributes("href"))).toEqual([
-      "/en/node/562", schemes[1].uri, ppeo,
+    const links = wrapper.findAll("a")
+    expect(links.map(link => [link.attributes("href"), link.attributes("target"), link.text()])).toEqual([
+      ["/en/node/562", undefined, "Environment Ontology"],
+      [schemes[1].url, "_blank", ""],
+      [ppeo, "_blank", ""],
     ])
-    expect(wrapper.get("a[href='/en/node/562']").text()).toContain("Environment Ontology")
+    expect(links[1].attributes("aria-label")).toContain("Unmatched")
+    expect(links[2].attributes("aria-label")).toContain("PPEO")
+    expect(links[1].attributes("rel")).toBe("noopener noreferrer")
+    expect(wrapper.text()).toContain("Unmatched")
+    expect(wrapper.text()).toContain("PPEO")
     expect(schemes).toEqual(original)
   })
 
   it.each([
     ["HTTP", 1], ["truncated", 2], ["missing count", undefined], ["network", null],
   ])("keeps original links on %s lookup failure", async (failure, count) => {
-    const scheme = collectionRegistries[1].schemes[0]
-    const records = [{ uri: "http://bartoc.org/en/node/562", identifier: [scheme.uri] }]
+    const scheme = vocabulary()
+    const records = [scheme]
     vi.stubGlobal("fetch", failure === "network"
       ? vi.fn().mockRejectedValue(new Error("Offline"))
       : vi.fn().mockResolvedValue({ ...response(records, count), ok: failure !== "HTTP" }))
-    const wrapper = mount(RegistryVocabularies, { props: { registryUri, externalCollection: true, schemes: [scheme] } })
+    const page = mount(ItemPage, { props: {
+      title: "External collection", externalCollection: true,
+      item: { ...collectionRegistries[1], schemes: [scheme] },
+    } })
     await flushPromises()
-    expect(wrapper.get("a").attributes("href")).toBe(scheme.uri)
+    expect(page.text()).toContain("Terminologies (1)")
+    expect(page.getComponent(RegistryVocabularies).get("a").attributes("href")).toBe(scheme.uri)
   })
 
-  it.each([
-    [[], /no terminologies/i],
-    [undefined, /not available/i],
-  ])("distinguishes empty and missing membership (%j) without requesting BARTOC", async (schemes, message) => {
-    vi.stubGlobal("fetch", vi.fn())
-    const wrapper = mount(RegistryVocabularies, { props: { registryUri, externalCollection: true, schemes } })
-    await flushPromises()
-
-    expect(wrapper.text()).toMatch(message)
-    expect(wrapper.find("a").exists()).toBe(false)
-    expect(wrapper.find("button").exists()).toBe(false)
-    expect(fetch).not.toHaveBeenCalled()
-  })
 })

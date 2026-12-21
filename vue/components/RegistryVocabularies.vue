@@ -20,26 +20,30 @@
             :key="terminology.uri">
             <a
               v-if="terminologyUrl(terminology)"
-              :href="terminologyUrl(terminology)"
-              :target="externalCollection ? '_blank' : undefined"
-              :rel="externalCollection ? 'noopener noreferrer' : undefined">
+              :href="terminologyUrl(terminology)">
               <item-name
                 :item="displayMember(terminology)"
                 :notation="false"
                 :draggable="false" />
-              <template v-if="externalCollection">
+            </a>
+            <template v-else>
+              <item-name
+                :item="terminology"
+                :notation="false"
+                :draggable="false" />
+              <a
+                v-if="externalCollection && externalMemberUrl(terminology)"
+                :href="externalMemberUrl(terminology)"
+                target="_blank"
+                rel="noopener noreferrer"
+                :aria-label="`Open ${jskos.prefLabel(terminology)} in a new tab`"
+                title="Homepage">
                 <FontAwesomeIcon
                   :icon="faArrowUpRightFromSquare"
                   style="width: var(--cc-font-size-sm); height: var(--cc-font-size-sm); margin-inline-start: var(--cc-space-xs)"
                   aria-hidden="true" />
-                <span class="cc-visually-hidden"> (opens in a new tab)</span>
-              </template>
-            </a>
-            <item-name
-              v-else
-              :item="terminology"
-              :notation="false"
-              :draggable="false" />
+              </a>
+            </template>
           </li>
         </ul>
 
@@ -131,9 +135,23 @@ function displayMember(terminology) {
 }
 
 function terminologyUrl(terminology) {
+  // Only successful reconciliation establishes a local BARTOC link.
+  if (props.externalCollection && !reconciledMembers.value.has(terminology)) {
+    return ""
+  }
   const href = safeHref(displayMember(terminology).uri)
   const id = href.match(/^http:\/\/bartoc\.org\/en\/node\/([1-9][0-9]*)$/)?.[1]
   return id ? `/en/node/${id}` : href
+}
+
+function externalMemberUrl(terminology) {
+  for (const value of [terminology.url, terminology.uri]) {
+    const href = safeHref(value)
+    if (/^https?:\/\//i.test(href)) {
+      return href
+    }
+  }
+  return ""
 }
 
 function responseTotalCount(response) {
@@ -202,9 +220,10 @@ async function reconcileMembers() {
         }
       }
       reconciledMembers.value = members
+      emit("count", props.schemes.filter(scheme => members.has(scheme)).length)
     }
   } catch {
-    // Keep the original member links when reconciliation fails.
+    // Keep the original members available when reconciliation fails.
   }
 }
 
