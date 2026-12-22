@@ -1,12 +1,21 @@
 
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest"
-import { mount } from "@vue/test-utils"
+import { flushPromises, mount } from "@vue/test-utils"
 import DistributionsEditor from "../../vue/components/DistributionsEditor.vue"
+import JskosItemPicker from "../../vue/components/JskosItemPicker.vue"
+
+const formatProvider = {
+  loadTop: async () => [],
+  // Existing format URIs may not be present in the format vocabulary.
+  loadSelected: async () => [],
+  search: async () => ["", [], [], []],
+}
 
 function mountEditor(distributions) {
   return mount(DistributionsEditor, {
-    props: { modelValue: distributions },
+    props: { modelValue: distributions, formatProvider },
+    global: { stubs: { ItemSelect: true, ItemSelected: true } },
   })
 }
 
@@ -69,6 +78,7 @@ describe("DistributionsEditor", () => {
     const { accessURL, ...metadata } = distribution
 
     expect(metadataLabels(wrapper)).toEqual(["Version", "License"])
+    expect(wrapper.findComponent(JskosItemPicker).exists()).toBe(false)
 
     await wrapper.get("input[type=\"radio\"][value=\"download\"]").setValue()
 
@@ -79,43 +89,41 @@ describe("DistributionsEditor", () => {
     expect(updatedDistributions(wrapper)).toEqual(directDownload)
 
     await wrapper.setProps({ modelValue: directDownload })
-    expect(wrapper.get(".cc-distributions-editor__type-help").text())
-      .toBe("Landing page or similar, linking to the actual download")
+    await flushPromises()
     expect(metadataLabels(wrapper)).toEqual([
       "Format",
       "MIME type",
       "Version",
       "License",
     ])
+    expect(wrapper.getComponent({ name: "ItemSelected" }).props("modelValue")).toEqual([{ uri: distribution.format }])
 
     await wrapper.get("input[type=\"radio\"][value=\"accessURL\"]").setValue()
 
     expect(updatedDistributions(wrapper)).toEqual([distribution])
   })
 
-  it("shows available metadata as read-only labelled rows", () => {
-    const wrapper = mountEditor([
-      {
-        download: "https://example.org/vocabulary",
-        format: "http://format.gbv.de/jskos",
-        mimetype: "application/x-ndjson",
-        version: "2026-11",
-        license: [{ uri: "https://example.org/license" }],
-      },
-    ])
-
-    const metadata = wrapper.get(".cc-distributions-editor__metadata")
-    const rows = metadata.findAll(".cc-distributions-editor__metadata-item").map(row =>
-      [row.get("label").text(), row.get("div").text()],
-    )
-
-    expect(rows).toEqual([
-      ["Format", "http://format.gbv.de/jskos"],
-      ["MIME type", "application/x-ndjson"],
-      ["Version", "2026-11"],
-      ["License", "https://example.org/license"],
-    ])
-    expect(metadata.findAll("input, select, textarea")).toHaveLength(0)
+  it("selects, replaces and removes a single format URI while preserving metadata", async () => {
+    const distribution = {
+      download: "https://example.org/vocabulary",
+      mimetype: "application/x-ndjson",
+      version: "2026-11",
+      license: [{ uri: "https://example.org/license" }],
+      size: "42",
+    }
+    const wrapper = mountEditor([distribution])
+    await flushPromises()
+    const picker = wrapper.getComponent(JskosItemPicker)
+    for (const uri of ["http://bartoc.org/en/Format/JSKOS", "http://bartoc.org/en/Format/JSON"]) {
+      picker.getComponent({ name: "ItemSelect" }).vm.$emit("select", { uri })
+      await flushPromises()
+      expect(updatedDistributions(wrapper)).toEqual([{ ...distribution, format: uri }])
+      await wrapper.setProps({ modelValue: updatedDistributions(wrapper) })
+      expect(picker.getComponent({ name: "ItemSelected" }).props("modelValue")).toEqual([{ uri }])
+    }
+    picker.getComponent({ name: "ItemSelected" }).vm.$emit("update:modelValue", [])
+    await flushPromises()
+    expect(updatedDistributions(wrapper)).toEqual([distribution])
   })
 
   it("adds and removes a complete distribution", async () => {
@@ -129,19 +137,18 @@ describe("DistributionsEditor", () => {
       wrapper.get(".cc-distributions-editor__new input[value=\"accessURL\"]")
         .element.checked,
     ).toBe(true)
-    const newType = wrapper.get(
-      ".cc-distributions-editor__new .cc-distributions-editor__type-group",
-    )
-    expect(newType.element.previousElementSibling)
-      .toBe(wrapper.get(".cc-distributions-editor__new .cc-distributions-editor__url").element)
-
     await wrapper.get("input[aria-label=\"New distribution URL\"]")
       .setValue("https://example.org/vocabulary")
+    await wrapper.get(".cc-distributions-editor__new input[value=\"download\"]").setValue()
+    await flushPromises()
+    const format = "http://bartoc.org/en/Format/JSON"
+    wrapper.getComponent({ name: "ItemSelect" }).vm.$emit("select", { uri: format })
+    await flushPromises()
     await wrapper.get(".cc-distributions-editor__new button").trigger("click")
 
     expect(updatedDistributions(wrapper)).toEqual([
       existing,
-      { accessURL: "https://example.org/vocabulary" },
+      { download: "https://example.org/vocabulary", format },
     ])
 
     await wrapper.setProps({ modelValue: updatedDistributions(wrapper) })

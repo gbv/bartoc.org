@@ -6,7 +6,8 @@
     <item-selected
       v-model="selected"
       view="table"
-      :orderable="!readonly"
+      :item-name-options="itemNameOptions"
+      :orderable="multiple && !readonly"
       :removable="!readonly" />
   </div>
 
@@ -18,7 +19,10 @@
     :tree-concepts="showTree ? treeConcepts : null"
     :tree-load-narrower="showTree ? provider.loadNarrower : null"
     :resolve="provider.resolve"
-    @select="addSelected" />
+    :item-name-options="itemNameOptions"
+    :selected-items="selected"
+    @select="addSelected"
+    @deselect="selected = selected.filter(item => item.uri !== $event.uri)" />
 </template>
 
 <script setup>
@@ -42,6 +46,15 @@ const props = defineProps({
   provider: {
     type: Object,
     required: true,
+  },
+  itemNameOptions: {
+    type: Object,
+    default: () => ({}),
+  },
+  // A new selection replaces the current item in single-selection mode.
+  multiple: {
+    type: Boolean,
+    default: true,
   },
   // Placeholder text for the search field.
   placeholder: {
@@ -71,7 +84,31 @@ const emit = defineEmits(["update:modelValue", "pick"])
 const treeConcepts = ref([])
 
 // Full selected concept objects.
-const selected = ref([])
+const selected = ref(props.multiple ? [] : [...props.modelValue])
+
+async function loadSelection(value) {
+  if (props.multiple) {
+    selected.value = props.provider.loadSelected
+      ? await props.provider.loadSelected(value)
+      : [...value]
+    return
+  }
+
+  // Keep the stored URI if an older identifier cannot be resolved.
+  const [item] = value
+  let resolved = []
+  try {
+    resolved = item && props.provider.loadSelected
+      ? await props.provider.loadSelected([item])
+      : []
+  } catch {
+    // The stored identifier remains available for editing and removal.
+  }
+  if (sameUris(value, props.modelValue)) {
+    const concept = Array.isArray(resolved) && resolved.find(concept => concept?.uri === item?.uri)
+    selected.value = item ? [concept || item] : []
+  }
+}
 
 // Keep internal selected concepts in sync with the parent model value.
 watch(
@@ -87,9 +124,7 @@ watch(
     }
 
     // Reload selected concepts from the new model value.
-    selected.value = props.provider.loadSelected
-      ? await props.provider.loadSelected(value)
-      : [...value]
+    await loadSelection(value)
   },
   { deep: true },
 )
@@ -102,6 +137,9 @@ watch(
       ? props.provider.toModel(value)
       : value
 
+    if (!props.multiple && sameUris(model, props.modelValue)) {
+      return
+    }
     emit("update:modelValue", model)
   },
   { deep: true },
@@ -113,9 +151,7 @@ onMounted(async () => {
     ? await props.provider.loadTop()
     : []
 
-  selected.value = props.provider.loadSelected
-    ? await props.provider.loadSelected(props.modelValue)
-    : [...props.modelValue]
+  await loadSelection(props.modelValue)
 })
 
 // Add one selected concept if it is not already in the list.
@@ -126,7 +162,7 @@ function addSelected(item) {
 
   const exists = selected.value.some(i => i?.uri === item.uri)
   if (!exists) {
-    selected.value = [...selected.value, item]
+    selected.value = props.multiple ? [...selected.value, item] : [item]
     emit("pick", item)
   }
 }

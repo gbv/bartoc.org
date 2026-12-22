@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest"
-import { mount } from "@vue/test-utils"
+import { flushPromises, mount } from "@vue/test-utils"
 import { nextTick } from "vue"
 import JskosItemPicker from "../../vue/components/JskosItemPicker.vue"
 
@@ -72,6 +72,49 @@ async function mountPicker(props = {}) {
 }
 
 describe("JskosItemPicker", () => {
+  it.each([true, false, undefined])("honors display options in the tree and selected item: %s", async hideNotation => {
+    const txt = { uri: "http://example.org/txt", notation: ["TXT"], prefLabel: { en: "TXT" } }
+    const provider = createProvider({ loadTop: async () => [txt], loadSelected: async () => [txt] })
+    const options = hideNotation === undefined ? {} : { showNotation: !hideNotation }
+    const wrapper = mount(JskosItemPicker, { props: { provider, modelValue: [{ uri: txt.uri }], itemNameOptions: options } })
+    await flushPromises()
+    await wrapper.get(".jskos-vue-itemSelect-tree button").trigger("click")
+    const expected = hideNotation ? "TXT" : "TXT TXT"
+    expect(wrapper.get(".jskos-vue-conceptTree [data-uri]").text().replace(/\s+/g, " ")).toBe(expected)
+    expect(wrapper.get(".jskos-vue-itemSelected-cell").text().replace(/\s+/g, " ")).toBe(expected)
+    wrapper.unmount()
+  })
+
+  it.each([false, true])("keeps selections when closing and reopening the tree (multiple=%s)", async multiple => {
+    const root = { uri: "http://example.org/document", prefLabel: { en: "Document" }, narrower: [null] }
+    const txt = { uri: "http://example.org/txt", prefLabel: { en: "TXT" }, broader: [{ uri: root.uri }], narrower: [] }
+    const provider = createProvider({
+      loadTop: async () => [root],
+      loadNarrower: async concept => {
+        concept.narrower = [txt]
+      },
+    })
+    const wrapper = mount(JskosItemPicker, { props: { provider, multiple } })
+    await flushPromises()
+    await wrapper.get(".jskos-vue-itemSelect-tree button").trigger("click")
+    const arrow = () => wrapper.get(`[data-uri='${root.uri}'] .jskos-vue-conceptTree-arrow`)
+    await arrow().trigger("click")
+    await flushPromises()
+    await wrapper.get(`[data-uri='${txt.uri}']`).trigger("click")
+    await flushPromises()
+    expect(wrapper.emitted("update:modelValue").at(-1)).toEqual([[{ uri: txt.uri }]])
+    await wrapper.setProps({ modelValue: [{ uri: txt.uri }] })
+    await arrow().trigger("click")
+    expect(wrapper.find(`[data-uri='${txt.uri}']`).exists()).toBe(false)
+    await arrow().trigger("click")
+    expect(wrapper.find(`[data-uri='${txt.uri}']`).exists()).toBe(true)
+    expect(wrapper.emitted("update:modelValue").at(-1)).toEqual([[{ uri: txt.uri }]])
+    await wrapper.get(`[data-uri='${txt.uri}']`).trigger("click")
+    await flushPromises()
+    expect(wrapper.emitted("update:modelValue").at(-1)).toEqual([[]])
+    wrapper.unmount()
+  })
+
   it("loads top concepts and initial selected items on create", async () => {
     const modelValue = [{ uri: "http://example.org/a" }]
     const { wrapper, provider } = await mountPicker({ modelValue })

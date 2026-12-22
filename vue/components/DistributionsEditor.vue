@@ -60,10 +60,16 @@
         v-if="hasVisibleMetadata(distribution)"
         class="cc-distributions-editor__metadata">
         <div
-          v-if="isDirectDownload(distribution) && distribution.format"
+          v-if="isDirectDownload(distribution)"
           class="cc-distributions-editor__metadata-item">
           <label>Format</label>
-          <div>{{ distribution.format }}</div>
+          <JskosItemPicker
+            :model-value="distribution.format ? [{ uri: distribution.format }] : []"
+            :provider="formatProvider"
+            :item-name-options="formatItemNameOptions"
+            :multiple="false"
+            placeholder="Search format types…"
+            @update:modelValue="updateFormat(index, $event[0]?.uri)" />
         </div>
         <div
           v-if="isDirectDownload(distribution) && distribution.mimetype"
@@ -131,6 +137,17 @@
         </small>
       </div>
 
+      <div v-if="newDistribution.type === 'download'">
+        <label>Format</label>
+        <JskosItemPicker
+          :model-value="newDistribution.format ? [{ uri: newDistribution.format }] : []"
+          :provider="formatProvider"
+          :item-name-options="formatItemNameOptions"
+          :multiple="false"
+          placeholder="Search format types…"
+          @update:modelValue="newDistribution.format = $event[0]?.uri" />
+      </div>
+
       <button
         type="button"
         class="cc-button cc-button-secondary cc-distributions-editor__add"
@@ -146,6 +163,7 @@
 import { reactive, useId } from "vue"
 import { isValidUrl } from "../utils.js"
 import ItemName from "./ItemName.vue"
+import JskosItemPicker from "./JskosItemPicker.vue"
 
 defineOptions({ name: "DistributionsEditor" })
 
@@ -153,6 +171,14 @@ const props = defineProps({
   modelValue: {
     type: Array,
     required: true,
+  },
+  formatProvider: {
+    type: Object,
+    required: true,
+  },
+  formatItemNameOptions: {
+    type: Object,
+    default: () => ({}),
   },
 })
 
@@ -162,7 +188,7 @@ const distributionTypes = {
   download: { label: "Direct download", description: "Terminology data can directly be downloaded from this URL" },
   accessURL: { label: "Publication URL", description: "Landing page or similar, linking to the actual download" },
 }
-const newDistribution = reactive({ url: "", type: "accessURL" })
+const newDistribution = reactive({ url: "", type: "accessURL", format: "" })
 
 // Prefer the direct download when old data contains both URL properties.
 function isDirectDownload(distribution) {
@@ -182,8 +208,7 @@ function distributionUrl(distribution) {
 // Download details are contextual; version and license apply to both types.
 function hasVisibleMetadata(distribution) {
   return Boolean(
-    (isDirectDownload(distribution)
-      && (distribution.format || distribution.mimetype))
+    isDirectDownload(distribution)
     || distribution.version
     || distribution.license?.length,
   )
@@ -218,6 +243,21 @@ function updateDistribution(index, distribution) {
   emit("update:modelValue", distributions)
 }
 
+// JSKOS stores one format URI for a distribution.
+function updateFormat(index, format) {
+  const distribution = props.modelValue[index]
+  if (!distribution || !isDirectDownload(distribution) || distribution.format === format) {
+    return
+  }
+  const updated = { ...distribution }
+  if (format) {
+    updated.format = format
+  } else {
+    delete updated.format
+  }
+  updateDistribution(index, updated)
+}
+
 // Remove the complete distribution, including its read-only metadata.
 function removeDistribution(index) {
   emit(
@@ -234,12 +274,14 @@ function addDistribution() {
     return
   }
 
-  emit("update:modelValue", [
-    ...props.modelValue,
-    { [newDistribution.type]: url },
-  ])
+  const distribution = { [newDistribution.type]: url }
+  if (newDistribution.format) {
+    distribution.format = newDistribution.format
+  }
+  emit("update:modelValue", [...props.modelValue, distribution])
   newDistribution.url = ""
   newDistribution.type = "accessURL"
+  newDistribution.format = ""
 }
 
 // Allow an empty value and validate entered URLs.

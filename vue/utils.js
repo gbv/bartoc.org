@@ -293,6 +293,7 @@ export function createConceptApiProvider({
   suggestUrl,
   narrowerUrl,
   toModel = (items) => items,
+  hideNotation = () => false,
 }) {
   return {
     // Load the top concepts of the scheme.
@@ -340,14 +341,26 @@ export function createConceptApiProvider({
       const url = new URL(suggestUrl, window.location.origin)
       url.searchParams.set("search", query)
       url.searchParams.set("voc", schemeUri)
+      const labelsOnly = hideNotation()
+      if (labelsOnly) {
+        url.searchParams.set("format", "jskos")
+      }
 
       const res = await fetch(url)
       if (!res.ok) {
         return [query, [], [], []]
       }
 
-      // The suggest endpoint already returns the format used by ItemSelect.
-      return await res.json()
+      const results = await res.json()
+      if (!labelsOnly || !Array.isArray(results)) {
+        return results
+      }
+      return [
+        query,
+        results.map(item => jskos.prefLabel(item, { fallbackToUri: false }) || jskos.notation(item) || item.uri),
+        results.map(() => ""),
+        results.map(item => item.uri),
+      ]
     },
 
     // Load narrower concepts for one tree node.

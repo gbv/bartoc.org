@@ -7,6 +7,7 @@ import { imageMedia } from "../helpers/media.js"
 
 const utilsMocks = vi.hoisted(() => ({
   loadConcepts: vi.fn(() => Promise.resolve([])),
+  fetchJson: vi.fn(() => Promise.resolve([])),
   trimItemIdentifiers: vi.fn(),
   createConceptApiProvider: vi.fn(() => ({
     loadTop: () => Promise.resolve([]),
@@ -23,6 +24,7 @@ vi.mock("../../vue/utils.js", async (importOriginal) => {
   return {
     ...actual,
     loadConcepts: utilsMocks.loadConcepts,
+    fetchJson: utilsMocks.fetchJson,
     trimItemIdentifiers: utilsMocks.trimItemIdentifiers,
     createConceptApiProvider: utilsMocks.createConceptApiProvider,
   }
@@ -133,6 +135,7 @@ describe("ItemEditor", () => {
   beforeEach(() => {
     window.history.replaceState({}, "", "/edit")
     utilsMocks.loadConcepts.mockClear()
+    utilsMocks.fetchJson.mockReset().mockResolvedValue([])
     utilsMocks.trimItemIdentifiers.mockClear()
     utilsMocks.createConceptApiProvider.mockClear()
   })
@@ -140,6 +143,16 @@ describe("ItemEditor", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     delete HTMLElement.prototype.scrollIntoView
+  })
+
+  it("shares the FORMAT vocabulary display settings with both editors", async () => {
+    utilsMocks.fetchJson.mockResolvedValue([{ uri: "http://bartoc.org/en/node/20000", DISPLAY: { hideNotation: true } }])
+    const w = mountEditor()
+    await flushPromises()
+    expect(utilsMocks.fetchJson).toHaveBeenCalledTimes(1)
+    expect(w.getComponent({ name: "DistributionsEditor" }).props("formatItemNameOptions")).toEqual({ showNotation: false })
+    const format = w.get("#field-format").getComponent({ name: "JskosItemPicker" })
+    expect(format.props("itemNameOptions")).toEqual({ showNotation: false })
   })
 
   it("scrolls to and focuses a quality field target", async () => {

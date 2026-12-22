@@ -167,7 +167,10 @@
     id="field-distributions"
     field="distributions"
     label="Distributions">
-    <DistributionsEditor v-model="item.distributions" />
+    <DistributionsEditor
+      v-model="item.distributions"
+      :format-provider="formatProvider"
+      :format-item-name-options="formatItemNameOptions" />
   </form-row>
   <form-row
     id="field-api"
@@ -189,6 +192,7 @@
     <jskos-item-picker
       v-model="item.FORMAT"
       :provider="formatProvider"
+      :item-name-options="formatItemNameOptions"
       placeholder="Search format types…" />
   </form-row>
   <form-row
@@ -338,6 +342,7 @@
 import { computed, nextTick, onMounted, reactive, ref, toRaw } from "vue"
 import {
   loadConcepts,
+  fetchJson,
   trimItemIdentifiers,
   createConceptApiProvider,
   createRegistryProvider,
@@ -409,9 +414,19 @@ const inheritableKosTypesEditor = ref(null)
 const inheritableLanguagesEditor = ref(null)
 const inheritableNotationExamplesEditor = ref(null)
 const inheritableSubjectsEditor = ref(null)
-const formatScheme = {
+const formatScheme = reactive({
   uri: "http://bartoc.org/en/node/20000",
-}
+})
+const formatItemNameOptions = computed(() => ({
+  showNotation: !formatScheme.DISPLAY?.hideNotation,
+}))
+
+// Fetch the vocabulary metadata once for both format pickers.
+fetchJson(`/api/voc?${new URLSearchParams({ uri: formatScheme.uri })}`).then(records => {
+  if (Array.isArray(records)) {
+    formatScheme.DISPLAY = records.find(record => record?.uri === formatScheme.uri)?.DISPLAY
+  }
+})
 
 const registriesLoaded = loadConcepts("/registries?format=jskos").then((set) => {
   registries.value = Array.isArray(set) ? set : Object.values(set || {})
@@ -425,6 +440,7 @@ const formatProvider = createConceptApiProvider({
   suggestUrl: "/api/concepts/suggest",
   narrowerUrl: "/api/concepts/narrower",
   toModel: conceptPickerModel,
+  hideNotation: () => Boolean(formatScheme.DISPLAY?.hideNotation),
 })
 
 const kosTypeProvider = createConceptApiProvider({
