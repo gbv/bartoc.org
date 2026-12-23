@@ -463,6 +463,22 @@ describe("ItemEditor", () => {
     })
   })
 
+  it("blocks saving an invalid notation pattern until corrected", async () => {
+    vi.stubGlobal("fetch", vi.fn())
+    const w = mountEditor({
+      prefLabel: { en: ["Title"] },
+      definition: { en: ["English abstract"] },
+      notationPattern: "[A-Z",
+    })
+
+    await w.vm.saveItem()
+
+    expect(fetch).not.toHaveBeenCalled()
+    expect(w.vm.error.message).toBe("Enter a valid regular expression for the notation pattern.")
+    await w.get("#field-notation-pattern input").setValue("[A-Z]+")
+    expect(w.vm.itemError()).toBeFalsy()
+  })
+
   it("blocks saving invalid API endpoint URLs", async () => {
     vi.stubGlobal("fetch", vi.fn())
 

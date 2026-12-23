@@ -264,6 +264,7 @@
       class="cc-form-control">
   </form-row>
   <form-row
+    id="field-notation-pattern"
     field="notationPattern"
     :label="'notation pattern'">
     <input

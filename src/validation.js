@@ -49,6 +49,13 @@ export function validateItem(item = {}) {
     })
   }
 
+  if (!isValidNotationPattern(item.notationPattern)) {
+    errors.push({
+      message: "Enter a valid regular expression for the notation pattern.",
+      position: { jsonpointer: "/notationPattern" },
+    })
+  }
+
   // Ignore empty URL fields, but check each URL that was entered.
   item.API?.forEach((endpoint, index) => {
     const url = endpoint?.url
@@ -120,6 +127,25 @@ export function validateItem(item = {}) {
   }
 
   return errors
+}
+
+function isValidNotationPattern(value) {
+  if (value == null) {
+    return true
+  }
+  if (typeof value !== "string") {
+    return false
+  }
+  const pattern = value.trim()
+  if (!pattern) {
+    return true
+  }
+  try {
+    RegExp(pattern)
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** Accept complete HTTP(S) URLs without a final dot in the host name. */

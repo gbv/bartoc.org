@@ -113,24 +113,27 @@ describe("ItemQuality", () => {
     const wrapper = await mountQuality({
       prefLabel: {},
       basedOn: [{ uri }],
+      notationPattern: "[A-Z",
       API: [{ url: "invalid" }],
     })
 
     const findings = wrapper.findAll(".item-quality__finding")
     expect(findings).toHaveLength(1)
-    expect(findings[0].get(".item-quality__title").text()).toBe("Validation errors (3)")
+    expect(findings[0].get(".item-quality__title").text()).toBe("Validation errors (4)")
     expectIndicator(findings[0], "Error", "fa-exclamation-circle")
     expect(findings[0].findAll(".item-quality__message-row > span")
       .map(message => message.text()))
       .toEqual([
         "item must have at least a title!",
         "A terminology cannot be based on itself.",
+        "Enter a valid regular expression for the notation pattern.",
         "Enter a complete URL starting with http:// or https://.",
       ])
     expect(findings[0].findAll(".item-quality__edit-link").map(link => link.attributes("href")))
       .toEqual([
         "/edit?uri=http%3A%2F%2Fbartoc.org%2Fen%2Fnode%2F123#field-pref-label",
         "/edit?uri=http%3A%2F%2Fbartoc.org%2Fen%2Fnode%2F123#field-based-on",
+        "/edit?uri=http%3A%2F%2Fbartoc.org%2Fen%2Fnode%2F123#field-notation-pattern",
         "/edit?uri=http%3A%2F%2Fbartoc.org%2Fen%2Fnode%2F123#field-api",
       ])
     expect(findings[0].find(".item-quality__message").exists()).toBe(false)

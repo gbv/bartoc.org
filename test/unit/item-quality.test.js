@@ -29,6 +29,20 @@ function findingByCode(findings, code) {
 }
 
 describe("item quality findings", () => {
+  it.each([undefined, null, "", "  ", "  [A-Z]+  ", "\\d+", "(a+)+$"])("accepts optional or syntactically valid notation pattern %j", notationPattern => {
+    expect(findingByCode(getLiveItemFindings(validItem({ notationPattern })), "validation-errors")).toBeUndefined()
+  })
+
+  it.each(["[A-Z", "\\ ", 42, {}])("reports invalid notation pattern %j", notationPattern => {
+    expect(findingByCode(getLiveItemFindings(validItem({ notationPattern })), "validation-errors")).toMatchObject({
+      level: "error",
+      messages: [{
+        message: "Enter a valid regular expression for the notation pattern.",
+        position: { jsonpointer: "/notationPattern" },
+      }],
+    })
+  })
+
   it("marks live quality checks as warnings and validation findings as errors", () => {
     const findings = getLiveItemFindings(validItem({
       license: undefined,
