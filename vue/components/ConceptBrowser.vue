@@ -15,7 +15,9 @@
     role="alert">
     {{ conceptError }}
   </p>
-  <div v-if="displayedSourceOption">
+  <div
+    v-if="displayedSourceOption"
+    :class="{ 'cc-concept-browser--details-only': showConceptDetails && !activeSource.concepts.length }">
     <div class="cc-concept-controls">
       <div class="cc-concept-field cc-concept-field--search">
         <label
@@ -82,6 +84,7 @@
     <!-- Keep the concept tree visible while reading the selected concept. -->
     <div
       v-if="showSourceContent && (activeSource.concepts.length || showConceptDetails)"
+      class="cc-concept-workspace"
       :class="{ 'cc-concept-workspace--split': activeSource.concepts.length && showConceptDetails }">
       <section
         v-if="activeSource.concepts.length"
@@ -99,8 +102,7 @@
       </section>
       <section
         v-if="showConceptDetails"
-        class="cc-concept-panel"
-        :class="{ 'cc-concept-panel--details-only': !activeSource.concepts.length }">
+        class="cc-concept-panel">
         <label>Selected Concept</label>
         <div class="cc-concept-details">
           <ConceptDetails
@@ -536,6 +538,9 @@ onMounted(initializeBrowser)
 .cc-concept-field--search :deep(.jskos-vue-itemSuggest) {
   height: auto;
 }
+.cc-concept-field--search :deep(.jskos-vue-itemSuggest-results) {
+  position: static;
+}
 .cc-concept-field--search :deep(.jskos-vue-itemSuggest > input) {
   box-sizing: border-box;
   min-height: 2.375rem;
@@ -566,8 +571,29 @@ onMounted(initializeBrowser)
   flex-direction: column;
   min-width: 0;
 }
-.cc-concept-panel--details-only {
-  width: 50%;
+@media (min-width: 40rem) {
+  .cc-concept-browser--details-only {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    column-gap: var(--cc-space-md);
+  }
+  .cc-concept-browser--details-only > .cc-concept-controls {
+    display: contents;
+  }
+  .cc-concept-browser--details-only .cc-concept-field--search {
+    grid-row: 1 / 3;
+    max-width: none;
+  }
+  .cc-concept-browser--details-only .cc-concept-field--source {
+    justify-self: end;
+    width: min(100%, 22rem);
+  }
+  .cc-concept-browser--details-only > .cc-concept-workspace {
+    grid-column: 2;
+    min-width: 0;
+  }
 }
 .cc-concept-tree {
   flex: 1 1 auto;
