@@ -3,6 +3,8 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { qualityChecks } from "../src/quality.js"
 import { validateItem } from "../src/validation.js"
 import { ErrorReport, ReportsDirectory } from "../src/dvrf.js"
+import { deriveEditionRecord, hasValidVersionOf } from "../src/editions.js"
+import { normalizeUri } from "../src/uri.js"
 
 /*
  * Create reports from an NDJSON dump: one vocabulary record on each line.
@@ -12,6 +14,7 @@ const dump = process.argv[2] || "data/dumps/latest.ndjson"
 const reportsDir = new ReportsDirectory("data/reports")
 
 const items = readFileSync(dump, "utf8").split("\n").filter(Boolean).map(JSON.parse)
+const recordsByUri = new Map(items.map(item => [normalizeUri(item.uri), item]))
 const rules = Object.fromEntries(qualityChecks.map(rule => [rule.id, rule]))
 
 const reports = Object.fromEntries(
@@ -63,10 +66,14 @@ for (const item of items) {
       defects = report.checkFinding(item, validateItem, context)
     } else {
       const rule = rules[reportId]
+      // Check the same inherited notation examples as the terminology page.
+      const checkedItem = reportId === "notation-examples-mismatch" && hasValidVersionOf(item)
+        ? deriveEditionRecord(item, recordsByUri.get(normalizeUri(item.versionOf[0].uri)), ["notationExamples"]).effectiveItem
+        : item
       const validator = item => rule.fails(item) ? [{
         position: { jsonpointer: rule.jsonpointer },
       }] : []
-      defects = report.checkFinding(item, validator, itemContext)
+      defects = report.checkFinding(checkedItem, validator, itemContext)
     }
 
     if (defects?.length) {

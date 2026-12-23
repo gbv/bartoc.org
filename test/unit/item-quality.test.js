@@ -29,6 +29,18 @@ function findingByCode(findings, code) {
 }
 
 describe("item quality findings", () => {
+  it.each([
+    ["  ([A-Z])\\1  ", ["AA", "BB"], false],
+    ["A|B", ["AB"], true],
+    ["A", ["A\n"], true],
+    ["[A-Z", ["ABC"], false],
+    ["[A-Z]+", [], false],
+    [undefined, ["ABC"], false],
+  ])("checks notation examples against %j", (notationPattern, notationExamples, mismatch) => {
+    const findings = getLiveItemFindings(validItem({ notationPattern, notationExamples }))
+    expect(findingByCode(findings, "notation-examples-mismatch")?.level).toBe(mismatch ? "warning" : undefined)
+  })
+
   it.each([undefined, null, "", "  ", "  [A-Z]+  ", "\\d+", "(a+)+$"])("accepts optional or syntactically valid notation pattern %j", notationPattern => {
     expect(findingByCode(getLiveItemFindings(validItem({ notationPattern })), "validation-errors")).toBeUndefined()
   })

@@ -31,4 +31,22 @@ export const qualityChecks = [
   { id: "api-but-no-examples",
     description: "API endpoints with no notation examples.",
     title: "API provided without notation examples", jsonpointer: "/notationExamples", fails: item => item.API?.length && !item.notationExamples },
+  { id: "notation-examples-mismatch",
+    title: "Notation examples do not match the notation pattern",
+    description: "Records with notation examples that do not match their notation pattern",
+    jsonpointer: "/notationExamples",
+    fails: ({ notationPattern, notationExamples }) => {
+      const pattern = typeof notationPattern === "string" && notationPattern.trim()
+      if (!pattern || !Array.isArray(notationExamples) || notationExamples.some(example => typeof example !== "string")) {
+        return false
+      }
+      try {
+        RegExp(pattern)
+        // Anchor alternatives without renumbering capture groups.
+        const regex = RegExp(`^(?:${pattern})$`)
+        return notationExamples.some(example => example.trim() && !regex.test(example))
+      } catch {
+        return false
+      }
+    } },
 ]
