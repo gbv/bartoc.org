@@ -75,7 +75,7 @@ const ConceptTreeStub = defineComponent({
 })
 
 const ItemSelectStub = {
-  props: ["search"],
+  props: ["search", "types"],
   emits: ["select"],
   template: `
     <div data-testid="item-select">
@@ -106,6 +106,7 @@ function makeRegistry(concepts = topConcepts, id = "registry") {
     },
     init: vi.fn(async () => {}),
     getTop: vi.fn(async () => concepts),
+    getTypes: vi.fn(async () => []),
     getConcepts: vi.fn(async ({ concepts }) => concepts),
     suggest: vi.fn(async ({ search }) => [search, [], [], []]),
   }
@@ -268,6 +269,7 @@ describe("ConceptBrowser", () => {
     expect(wrapper.get("[data-testid='item-select']").exists()).toBe(true)
     expect(wrapper.find("[data-testid='concept-tree']").exists()).toBe(false)
     expect(registry.getTop).not.toHaveBeenCalled()
+    expect(registry.getTypes).not.toHaveBeenCalled()
   })
 
   it("shows when an API does not support search", async () => {
@@ -378,6 +380,9 @@ describe("ConceptBrowser", () => {
 
   it("opens search results in the concept tree", async () => {
     const registry = makeRegistry()
+    const types = [{ uri: "type:person", prefLabel: { en: "Person" } }]
+    registry.has.types = true
+    registry.getTypes.mockResolvedValue(types)
     registry.suggest.mockResolvedValue([
       "alpha",
       ["Alpha", "Beta"],
@@ -389,7 +394,10 @@ describe("ConceptBrowser", () => {
     await flushPromises()
 
     const itemSelect = wrapper.getComponent(ItemSelectStub)
-    const result = await itemSelect.props("search")("alpha")
+    expect(itemSelect.props("types")).toEqual(types)
+    expect(registry.getTypes).toHaveBeenCalledWith({ scheme: expect.objectContaining({ uri: scheme.uri }) })
+    const result = await itemSelect.props("search")("alpha", ["type:person"])
+    expect(registry.suggest).toHaveBeenCalledWith({ search: "alpha", types: ["type:person"], scheme: expect.objectContaining({ uri: scheme.uri }) })
     expect(result).toEqual([
       "alpha",
       ["Alpha", "Beta"],
@@ -402,6 +410,49 @@ describe("ConceptBrowser", () => {
 
     expect(navigateToUri).toHaveBeenCalledWith({ uri: "concept:from-search" })
     expect(wrapper.get("[data-testid='details-uri']").text()).toBe("concept:from-search")
+  })
+
+  it.each([false, true])("keeps search available without types (failed request: %s)", async failed => {
+    const registry = makeRegistry()
+    registry.has.types = true
+    if (failed) {
+      registry.getTypes.mockRejectedValue(new Error("unavailable"))
+    }
+    utilsMocks.registryForScheme.mockReturnValue(registry)
+    const wrapper = mountBrowser()
+    await flushPromises()
+
+    const itemSelect = wrapper.getComponent(ItemSelectStub)
+    expect(itemSelect.props("types")).toEqual([])
+    await itemSelect.props("search")("alpha")
+    expect(registry.suggest).toHaveBeenCalledWith({ search: "alpha", types: [], scheme: expect.objectContaining({ uri: scheme.uri }) })
+  })
+
+  it("resets search on source changes and ignores late type responses", async () => {
+    const first = makeRegistry()
+    const second = makeRegistry()
+    const types = [{ uri: "type:subject" }]
+    first.has.types = second.has.types = true
+    let resolveTypes
+    first.getTypes.mockReturnValue(new Promise(resolve => {
+      resolveTypes = resolve
+    }))
+    second.getTypes.mockResolvedValue(types)
+    utilsMocks.registryForScheme.mockImplementation(currentScheme =>
+      currentScheme.API[0].url === "/second/" ? second : first,
+    )
+    const wrapper = mountBrowser({ scheme: { ...scheme, API: endpoints } })
+    await flushPromises()
+    const previousSearch = wrapper.getComponent(ItemSelectStub).vm
+
+    await wrapper.get("select").setValue("1")
+    await flushPromises()
+    resolveTypes([{ uri: "type:person" }])
+    await flushPromises()
+
+    const currentSearch = wrapper.getComponent(ItemSelectStub)
+    expect(currentSearch.vm).not.toBe(previousSearch)
+    expect(currentSearch.props("types")).toEqual(types)
   })
 
   it("opens a concept from the URL and exposes concept selection", async () => {

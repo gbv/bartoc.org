@@ -20,15 +20,19 @@
     :class="{ 'cc-concept-browser--details-only': showConceptDetails && !activeSource.concepts.length }">
     <div class="cc-concept-controls">
       <div class="cc-concept-field cc-concept-field--search">
-        <label
+        <div
           v-if="!sourceError && activeSource?.registry.has.suggest"
-          class="cc-concept-search-label">
-          <span>Search</span>
+          class="cc-concept-search-label"
+          role="group"
+          aria-labelledby="concept-search-label">
+          <span id="concept-search-label">Search</span>
           <ItemSelect
+            :key="activeSource.sourceOption.index"
             :search="searchConcepts"
+            :types="activeSource.types"
             placeholder="Search concepts…"
             @select="selectConcept" />
-        </label>
+        </div>
         <template v-else>
           <span class="cc-concept-field-label">Search</span>
           <span class="cc-message--warning">{{ sourceError ? "Terminology search unavailable!" : "Terminology search not supported!" }}</span>
@@ -221,9 +225,10 @@ const treeOptions = computed(() => ({
 }))
 
 // ItemSelect only receives search, so it does not add another concept tree.
-async function searchConcepts(search) {
+async function searchConcepts(search, types = []) {
   const [query, labels = [], descriptions = [], uris = []] = await activeSource.value.registry.suggest({
     search,
+    types,
     scheme: activeSource.value.scheme,
   })
 
@@ -354,6 +359,7 @@ async function resolveSource(sourceOption) {
       sourceOption,
       registry,
       scheme,
+      types: [],
       // A new array makes ConceptTree reset its top concepts.
       concepts: [...concepts],
     }
@@ -373,6 +379,22 @@ function withSourceTimeout(promise) {
     .finally(() => clearTimeout(timeout))
 }
 
+// Type filters are optional and must not delay normal searching.
+async function loadSourceTypes(source) {
+  const { registry, scheme, sourceOption } = source
+  if (!registry.has.suggest || !registry.has.types) {
+    return
+  }
+  try {
+    const types = await registry.getTypes({ scheme })
+    if (Array.isArray(types) && activeSource.value === source && selectedSourceOption.value === sourceOption) {
+      activeSource.value = { ...source, types }
+    }
+  } catch {
+    // Keep search available without type filters.
+  }
+}
+
 // Find the source before replacing the current browser data.
 async function activateSource(sourceOption) {
   isSourceLoading.value = true
@@ -389,6 +411,7 @@ async function activateSource(sourceOption) {
     const selectedUri = selectedConcept.value?.uri
     activeSource.value = resolvedSource
     selectedSourceOption.value = sourceOption
+    loadSourceTypes(resolvedSource)
 
     if (selectedUri) {
       // Reload details because another source may return different data.
@@ -541,7 +564,13 @@ onMounted(initializeBrowser)
 .cc-concept-field--search :deep(.jskos-vue-itemSuggest-results) {
   position: static;
 }
-.cc-concept-field--search :deep(.jskos-vue-itemSuggest > input) {
+.cc-concept-field--search :deep(.jskos-vue-itemSuggest-typeOptions) {
+  position: static;
+}
+.cc-concept-field--search :deep(.jskos-vue-itemSuggest-inputRow) {
+  align-items: flex-start;
+}
+.cc-concept-field--search :deep(.jskos-vue-itemSuggest-inputRow > input) {
   box-sizing: border-box;
   min-height: 2.375rem;
   padding: .375rem .75rem;
