@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 314" width="640" height="314" role="img" aria-labelledby="title description">
+  <title id="title">Classification of terminology collections</title>
+  <desc id="description">Collections contain registries. Within registries, repositories and services overlap. Metadata registries are outside both subsets. Only collections are outside registries.</desc>
+  <g font-family="system-ui, sans-serif" font-size="17" fill="#212529">
+    <g id="collections">
+      <rect x="2" y="2" width="636" height="310" rx="8" fill="#faf7f5" stroke="#9e3b18" stroke-width="2"/>
+      <text x="23" y="32" font-weight="600">Collections</text>
+      <text id="only-collections" x="320" y="294" text-anchor="middle">Only Collections</text>
+    </g>
+    <g id="registries">
+      <rect x="26" y="48" width="588" height="213" rx="6" fill="white" stroke="#6c757d" stroke-width="1.5"/>
+      <text x="44" y="75" font-weight="600">Registries</text>
+      <text id="metadata-registries" x="320" y="245" text-anchor="middle">Metadata Registries</text>
+    </g>
+    <g id="repositories">
+      <ellipse cx="249" cy="155" rx="141" ry="64" fill="#dbe8f0" fill-opacity=".72" stroke="#426681" stroke-width="1.5"/>
+      <text x="177" y="161" text-anchor="middle">Repositories</text>
+    </g>
+    <g id="services">
+      <ellipse cx="391" cy="155" rx="141" ry="64" fill="#f4dace" fill-opacity=".62" stroke="#9e3b18" stroke-width="1.5"/>
+      <text x="463" y="161" text-anchor="middle">Services</text>
+    </g>
+    <g id="repository-service-overlap" text-anchor="middle">
+      <text x="320" y="149">Both</text>
+      <text x="320" y="169">roles</text>
+    </g>
+  </g>
+</svg>

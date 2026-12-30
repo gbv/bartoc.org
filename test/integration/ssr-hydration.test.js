@@ -29,6 +29,7 @@ describe("Vue SSR hydration", () => {
     expect(html).toContain("Basic Register of Thesauri")
     expect(html).toContain("/img/logo-isko.png")
     expect(html).toContain("NKOS 2022")
+    expect(html).toContain("href=\"/model\"")
   })
 
   it("renders the contact sections and editor links on the server", async () => {
@@ -65,6 +66,19 @@ describe("Vue SSR hydration", () => {
     expect(html).toContain("JSKOS format")
     expect(html).toContain("/data/dumps/latest.ndjson")
     expect(html).toContain("/api/registries?limit=10000")
+    expect(html).toContain("href=\"/model\"")
+  })
+
+  it("renders the data model diagrams and field mappings on the server", async () => {
+    const root = document.createElement("div")
+    root.innerHTML = await renderVuePage({ page: "model", header: { activePath: "/model" } })
+
+    expect(root.querySelector("img[src='/img/model-entities.svg']")?.alt).toBeTruthy()
+    expect(root.querySelector("img[src='/img/model-collections.svg']")?.alt).toBeTruthy()
+    expect([...root.querySelectorAll("[aria-label='Field mapping table'] thead th")].map(th => th.textContent.trim())).toEqual([
+      "BARTOC field", "JSKOS property", "RDF property", "Description",
+    ])
+    expect(root.querySelector("table a[href='http://www.w3.org/2004/02/skos/core#prefLabel']")).toBeTruthy()
   })
 
   it("renders the contributing content and editor links on the server", async () => {

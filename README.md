@@ -269,6 +269,10 @@ Express also serves Vite's development assets on this port.
 Shared design tokens and component-level CSS are provided by `@gbv/bartoc-components` (<https://github.com/gbv/bartoc-components>).
 Application-specific layout rules live in `static/css/layout.css` and should consume the shared `--cc-*` tokens instead of redefining them.
 
+### Data model diagrams
+
+Open `static/img/model-entities.svg` and `static/img/model-collections.svg` directly in Inkscape. Use the named groups in the Objects panel to edit shapes and labels together. Keep labels as editable text and save the SVG files in place.
+
 ### Publish
 
 **For maintainers only**
