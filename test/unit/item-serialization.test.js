@@ -3,6 +3,8 @@ import { canonicalItemCopy } from "../../src/itemSerialization.js"
 import { rdfResponseContentType, rdfSerialize } from "../../src/rdf.js"
 import { deriveEditionRecord } from "../../src/editions.js"
 import { storedTheSoz2004, storedTheSozMain } from "../fixtures/editions.js"
+import fields from "../../data/fields.json"
+import { modelFields } from "../../vue/utils/modelFields.js"
 
 const context = "https://gbv.github.io/jskos/context.json"
 
@@ -84,5 +86,31 @@ describe("canonical item serialization", () => {
     expect(xml).toContain("<skos:ConceptScheme rdf:about=\"http://bartoc.org/en/node/294\">")
     expect(xml).toContain("Stored version")
     expect(xml).toContain("http://bartoc.org/en/node/21133")
+  })
+
+  it("documents field mappings and matches representative RDF export predicates", async () => {
+    const row = field => modelFields.find(entry => entry.field === field)
+    const predicates = field => row(field).mappings[0].predicates
+    expect(row("Title").description).toBe(fields.title.description.en)
+    expect(row("Title").mappings.map(({ property, predicates }) => [property, predicates[0].label])).toEqual([
+      ["prefLabel", "skos:prefLabel"], ["altLabel", "skos:altLabel"],
+    ])
+    const [inverse] = predicates("Additional links")
+    expect(inverse).toMatchObject({ label: "dct:subject", inverse: true, exported: true })
+    expect(predicates("Based on")).toEqual([])
+    expect(predicates("Resource URI")[0].uri).toBe("@id")
+    const [access] = predicates("Publication URL")
+    expect(access).toMatchObject({ label: "dcat:accessURL", exported: false })
+
+    const item = storedItem()
+    const related = "https://example.org/related"
+    const rdf = await rdfSerialize({
+      ...item,
+      subjectOf: [{ uri: related }],
+      distributions: [{ download: "https://example.org/file", accessURL: "https://example.org/page" }],
+    }, "nt")
+    expect(rdf).toContain(`<${related}> <${inverse.uri}> <${item.uri}> .`)
+    expect(rdf).toContain(`<${predicates("Direct download")[0].uri}> "https://example.org/file"`)
+    expect(rdf).not.toContain(access.uri)
   })
 })

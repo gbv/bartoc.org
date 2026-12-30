@@ -6,6 +6,7 @@
       <p>
         The <strong>Basic Register of Thesauri, Ontologies &amp; Classifications (BARTOC)</strong>
         is a database of Knowledge Organization Systems and KOS-related registries.
+        The <a href="/model">BARTOC data model</a> describes how this information is organized.
       </p>
       <p>
         The main goal of BARTOC is to list as many Knowledge Organization Systems as possible

@@ -24,7 +24,8 @@
   <p>
     Each BARTOC entry can be accessed in <a href="https://gbv.github.io/jskos/">JSKOS format</a>
     by appending <code>?format=json</code> to its URI. The footer contains a
-    corresponding <strong>JSON</strong> link.
+    corresponding <strong>JSON</strong> link. See the <a href="/model">BARTOC data model</a>
+    for fields and their JSKOS and RDF mappings.
   </p>
 
   <h2>API</h2>

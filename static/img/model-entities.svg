@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500" width="1024" height="500" role="img" aria-labelledby="title description">
+  <title id="title">BARTOC entities and relationships</title>
+  <desc id="description">An edition is a terminology with exactly one main terminology. A terminology may have any number of editions, concepts, distributions and data services. Concepts may belong to multiple terminologies. Collections include terminologies. Registries are collections. Repositories, terminology services and metadata registries are registries. Terminology services provide data services.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5 0 10Z" fill="#6c757d"/>
+    </marker>
+    <marker id="subtype" viewBox="0 0 13 12" refX="12" refY="6" markerWidth="9" markerHeight="8" orient="auto">
+      <path d="M1 1L12 6 1 11Z" fill="white" stroke="#9e3b18"/>
+    </marker>
+  </defs>
+  <rect width="1024" height="500" fill="white"/>
+  <g id="relationships" fill="none" stroke="#6c757d" stroke-width="1.5" marker-end="url(#arrow)">
+    <path d="M206 177H384"/>
+    <path d="M462 132V76"/>
+    <path d="M536 151H605V56H692"/>
+    <path d="M462 190V267"/>
+    <path d="M692 162H536"/>
+    <path d="M740 425V455H996V56H872"/>
+  </g>
+  <g id="specialization-arrows" fill="none" stroke="#9e3b18" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#subtype)">
+    <path d="M206 144H384"/>
+    <path d="M782 267V182"/>
+    <path d="M547 383V345H782V309"/>
+  </g>
+  <g fill="none" stroke="#9e3b18" stroke-width="1.5" stroke-dasharray="5 3">
+    <path d="M740 383V345"/>
+    <path d="M913 383V345H782"/>
+  </g>
+  <g id="entities" font-family="system-ui, sans-serif" fill="#212529" text-anchor="middle" font-size="15" font-weight="600">
+    <g id="terminology-edition">
+      <rect x="28" y="132" width="178" height="58" rx="4" fill="#f8f6f5" stroke="#a9a09b"/>
+      <text x="117" y="166">Terminology Edition</text>
+    </g>
+    <g id="terminology">
+      <rect x="384" y="132" width="152" height="58" rx="4" fill="#f8f6f5" stroke="#a9a09b"/>
+      <text x="460" y="166">Terminology</text>
+    </g>
+    <g id="distribution">
+      <rect x="384" y="34" width="152" height="42" rx="4" fill="#f8f6f5" stroke="#a9a09b"/>
+      <text x="460" y="60">Distribution</text>
+    </g>
+    <g id="data-service">
+      <rect x="692" y="34" width="180" height="42" rx="4" fill="#f8f6f5" stroke="#a9a09b"/>
+      <text x="782" y="60">Data Service</text>
+    </g>
+    <g id="concept">
+      <rect x="384" y="267" width="152" height="42" rx="4" fill="#f8f6f5" stroke="#a9a09b"/>
+      <text x="460" y="293">Concept</text>
+    </g>
+    <g id="terminology-collection">
+      <rect x="692" y="140" width="180" height="42" rx="4" fill="#f8f6f5" stroke="#a9a09b"/>
+      <text x="782" y="166">Terminology Collection</text>
+    </g>
+    <g id="terminology-registry">
+      <rect x="690" y="267" width="184" height="42" rx="4" fill="#f8f6f5" stroke="#a9a09b"/>
+      <text x="782" y="293">Terminology Registry</text>
+    </g>
+    <g id="terminology-repository">
+      <rect x="450" y="383" width="194" height="42" rx="4" fill="#f8f6f5" stroke="#a9a09b"/>
+      <text x="547" y="409">Terminology Repository</text>
+    </g>
+    <g id="terminology-service">
+      <rect x="655" y="383" width="170" height="42" rx="4" fill="#f8f6f5" stroke="#a9a09b"/>
+      <text x="740" y="409">Terminology Service</text>
+    </g>
+    <g id="metadata-registry">
+      <rect x="836" y="383" width="154" height="42" rx="4" fill="#f8f6f5" stroke="#a9a09b"/>
+      <text x="913" y="409">Metadata Registry</text>
+    </g>
+  </g>
+  <g font-family="system-ui, sans-serif" fill="#343a40" font-size="14">
+    <text x="295" y="217" text-anchor="middle">main terminology</text>
+    <text x="216" y="196">0..*</text>
+    <text x="367" y="196">1</text>
+    <text x="471" y="96">0..*</text>
+    <text x="471" y="119">has</text>
+    <text x="626" y="49">has</text>
+    <text x="655" y="74">0..*</text>
+    <text x="471" y="204">0..*</text>
+    <text x="471" y="232">contains</text>
+    <text x="471" y="260">0..*</text>
+    <text x="587" y="180">includes</text>
+    <text x="552" y="180">0..*</text>
+    <text x="657" y="180">0..*</text>
+    <text x="832" y="475">provides</text>
+    <text x="883" y="48">0..*</text>
+  </g>
+  <g font-family="system-ui, sans-serif" fill="#9e3b18" font-size="14">
+    <text x="282" y="136">is a</text>
+    <text x="791" y="228">is a</text>
+    <text x="791" y="332">is a</text>
+  </g>
+</svg>

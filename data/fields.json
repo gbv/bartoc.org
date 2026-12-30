@@ -153,13 +153,13 @@
     "description": {
       "en": "Web services providing access to the terminology, including the service URL and API type"
    },
-    "jskos": ["services"]
+    "jskos": ["API", "services"]
   },
   "displayOptions": {
     "description": {
       "en": "Options for displaying terminology concepts, including hiding notations and sorting them numerically"
    },
-    "jskos": ["display"]
+    "jskos": ["DISPLAY"]
   },
   "namespace": {
     "description": {
