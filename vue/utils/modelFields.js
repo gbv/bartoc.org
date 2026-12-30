@@ -22,6 +22,7 @@ const fieldLabels = {
   versionOf: "Edition of",
 }
 
+// Add identity, membership and nested fields that the editor help does not cover.
 const structuralFields = {
   "Resource URI": ["uri", "Identifies the resource in JSKOS and JSON-LD."],
   "Concept membership": ["inScheme", "Terminologies to which a concept belongs."],
@@ -37,6 +38,7 @@ const structuralFields = {
 }
 
 function resolveMapping(entry) {
+  // Keep the predicate URI for links and record whether it points in reverse.
   const uri = typeof entry === "string" ? entry : entry?.["@reverse"] ?? entry?.["@id"]
   if (!uri) {
     return null
@@ -47,6 +49,8 @@ function resolveMapping(entry) {
 }
 
 function propertyMapping(property) {
+  // The documented nested fields use context terms such as "download".
+  // The parent also needs a mapping for the nested value to appear in the export.
   const term = property.split(".").at(-1)
   const exported = resolveMapping(bartocContext[term])
   const standard = resolveMapping(jskos["@context"][term])
@@ -54,12 +58,14 @@ function propertyMapping(property) {
   if (exported) {
     predicates.push({ ...exported, exported: true })
   }
+  // Show the standard mapping separately only if it differs from BARTOC's.
   if (standard && (standard.uri !== exported?.uri || standard.inverse !== exported?.inverse)) {
     predicates.push({ ...standard, exported: false })
   }
   return { property, predicates }
 }
 
+// Keep each JSKOS property paired with its RDF mappings, even for shared fields like Title.
 export const modelFields = [
   ...Object.entries(fields).map(([field, { description, jskos }]) => ({
     field: fieldLabels[field] ?? field.replace(/[A-Z]/g, char => ` ${char.toLowerCase()}`).replace(/^./, char => char.toUpperCase()),
